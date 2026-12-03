@@ -50,9 +50,9 @@ app.post('/api/upload',auth,(req,res)=>{const{device='hhd',scans=[]}=req.body||{
   const r=scans.map(s=>process_scan(req.user.u,{...s,device}));const bad=r.filter(x=>!x.ok||x.status!=='ok').length;
   log(bad?'warn':'info','upload',`Batch finished: ${r.length-bad} clean, ${bad} need review`,device);res.json({received:r.length,needs_review:bad})});
 app.get('/api/items',auth,(_,res)=>res.json(db.prepare('SELECT * FROM items ORDER BY updated_at DESC').all()));
-app.put('/api/items/:ean',auth,(req,res)=>{const{name='',qty,location=''}=req.body||{};
-  db.prepare('INSERT INTO items(ean,name,qty,location,updated_at) VALUES(?,?,?,?,?) ON CONFLICT(ean) DO UPDATE SET name=?,qty=COALESCE(?,qty),location=?,updated_at=?')
-   .run(req.params.ean,name,qty??0,location,now(),name,qty??null,location,now());log('info','edit',`${req.user.u} edited ${req.params.ean}`);res.json({ok:true})});
+app.put('/api/items/:ean',auth,(req,res)=>{const{name,qty,location}=req.body||{},n=name??null,q=qty??null,l=location??null;
+  db.prepare("INSERT INTO items(ean,name,qty,location,updated_at) VALUES(?,COALESCE(?,''),COALESCE(?,0),COALESCE(?,''),?) ON CONFLICT(ean) DO UPDATE SET name=COALESCE(?,name),qty=COALESCE(?,qty),location=COALESCE(?,location),updated_at=?")
+   .run(req.params.ean,n,q,l,now(),n,q,l,now());log('info','edit',`${req.user.u} saved ${req.params.ean}`);res.json({ok:true})});
 app.delete('/api/items/:ean',auth,admin,(req,res)=>{db.prepare('DELETE FROM items WHERE ean=?').run(req.params.ean);log('warn','edit',`${req.user.u} deleted ${req.params.ean}`);res.json({ok:true})});
 app.get('/api/scans',auth,(_,res)=>res.json(db.prepare('SELECT * FROM scans ORDER BY id DESC LIMIT 200').all()));
 app.get('/api/events',auth,(_,res)=>res.json(db.prepare('SELECT * FROM events ORDER BY id DESC LIMIT 300').all()));
