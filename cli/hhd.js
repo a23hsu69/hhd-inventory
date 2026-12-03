@@ -19,11 +19,13 @@ else if(cmd==='scan'){const e=a.shift();if(!e)return console.log('scan EAN [--qt
 else if(cmd==='shell'){console.log(`Virtual HHD "${device}" -> ${server}. One code per line. "-5 CODE" removes 5. Ctrl+C to exit.`);
   const rl=readline.createInterface({input:process.stdin,prompt:'scan> '});rl.prompt();
   for await(const l of rl){const m=l.trim().match(/^(-?\d+)\s+(\S+)$/);if(l.trim())await doScan(m?m[2]:l.trim(),m?m[1]:1);rl.prompt()}}
+else if(cmd==='item'){const e=a.shift(),n=opt('name'),q=opt('qty');if(!e||(n===undefined&&loc===undefined&&q===undefined))return console.log('item CODE [--name "Name"] [--location "Shelf A1"] [--qty N]   (sets values; qty here SETS stock)');
+  const b={};if(n!==undefined)b.name=n;if(loc!==undefined)b.location=loc;if(q!==undefined)b.qty=+q;await api('/api/items/'+encodeURIComponent(e),'PUT',b);console.log('Saved '+e)}
 else if(cmd==='upload'){const f=a.shift();if(!f)return console.log('upload FILE.csv   (lines: ean[,qty])');
   const scans=fs.readFileSync(f,'utf8').split(/\r?\n/).filter(Boolean).map(l=>{const[e,q]=l.split(',');return{ean:e.trim(),qty:q||1}});
   console.log(await api('/api/upload','POST',{device,scans}))}
 else if(cmd==='tail'){const r=await fetch(`${server}/api/stream?token=${cfg.token}`).catch(net);const d=new TextDecoder();let buf='';
   for await(const c of r.body){buf+=d.decode(c);let i;while((i=buf.indexOf('\n\n'))>-1){const m=buf.slice(0,i).match(/^data:(.*)$/m);buf=buf.slice(i+2);if(!m)continue;const o=JSON.parse(m[1]);if(o.type==='event')console.log(`${col(o.e.level)}${o.e.ts.slice(11,19)} ${o.e.step.padEnd(8)}\x1b[0m ${o.e.msg}`)}}}
 else if(cmd==='health')console.log(await api('/api/health'));
-else console.log('HHD virtual client\n  login --server URL --u USER --p PASS [--device NAME]\n  scan EAN [--qty N] [--location L]\n  shell                interactive scanning\n  upload FILE.csv      batch upload like a real HHD dock\n  tail                 live server event log\n  health');
+else console.log('HHD virtual client\n  login --server URL --u USER --p PASS [--device NAME]\n  scan EAN [--qty N] [--location L]\n  item CODE --name N --location L [--qty N]   set name/location (qty sets stock)\n  shell                interactive scanning\n  upload FILE.csv      batch upload like a real HHD dock\n  tail                 live server event log\n  health');
 })();
