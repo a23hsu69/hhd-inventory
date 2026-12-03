@@ -1,0 +1,85 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>HHD Inventory</title>
+<link href="https://fonts.googleapis.com/css2?family=Instrument+Sans:wght@400;500;600;700&family=JetBrains+Mono:wght@400;600&display=swap" rel="stylesheet">
+<style>
+:root{--bg:#e9eef1;--pn:#fff;--ink:#13222d;--mut:#5d6f7b;--ln:#d3dce2;--ac:#0b6e6e;--ok:#1e7a46;--wn:#c26a00;--er:#b3261e}
+@media(prefers-color-scheme:dark){:root{--bg:#0e171d;--pn:#16232b;--ink:#e6eef2;--mut:#8fa3af;--ln:#27394380;--ac:#3cc2b8;--ok:#52c47e;--wn:#f0a047;--er:#ff7a70}}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.5 'Instrument Sans',system-ui,sans-serif}
+.mono,td.c{font-family:'JetBrains Mono',monospace;font-size:13px}
+button,input,select{font:inherit;color:inherit}button{cursor:pointer}:focus-visible{outline:2px solid var(--ac);outline-offset:2px}
+.btn{background:var(--ac);color:#fff;border:0;border-radius:6px;padding:8px 14px;font-weight:600}.btn.g{background:none;color:var(--ink);border:1px solid var(--ln)}
+input,select{background:var(--pn);border:1px solid var(--ln);border-radius:6px;padding:8px 10px;width:100%}
+#login{min-height:100vh;display:grid;place-items:center;padding:20px}#login form{background:var(--pn);padding:32px;border-radius:10px;width:min(380px,100%);display:grid;gap:12px;border:1px solid var(--ln)}
+h1{font-size:22px;margin:0}h2{font-size:15px;margin:0 0 10px}.mut{color:var(--mut)}.err{color:var(--er);min-height:1.4em;font-size:14px}
+#app{display:none;min-height:100vh;grid-template-columns:188px 1fr}nav{background:var(--ink);color:#e6eef2;padding:18px 12px;display:flex;flex-direction:column;gap:4px}
+@media(prefers-color-scheme:dark){nav{background:#0a1217}}
+nav b{padding:0 10px 14px;font-size:17px}nav button{background:none;border:0;color:inherit;text-align:left;padding:9px 10px;border-radius:6px;opacity:.75}nav button.on{background:#ffffff1f;opacity:1;font-weight:600}
+nav .sp{flex:1}main{padding:20px;min-width:0}
+.top{display:flex;gap:10px;align-items:center;margin-bottom:16px;flex-wrap:wrap}.top h1{flex:1}
+.pill{display:inline-flex;gap:6px;align-items:center;padding:4px 10px;border-radius:99px;border:1px solid var(--ln);background:var(--pn);font-size:13px}
+.dot{width:8px;height:8px;border-radius:50%;background:var(--er)}.live .dot{background:var(--ok)}.wait .dot{background:var(--wn)}
+.stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:10px;margin-bottom:16px}.stat{background:var(--pn);border:1px solid var(--ln);border-radius:8px;padding:10px 14px}.stat b{font-size:22px;display:block}
+.cols{display:grid;grid-template-columns:minmax(0,1.3fr) minmax(0,1fr);gap:14px}@media(max-width:860px){#app{grid-template-columns:1fr}nav{flex-direction:row;flex-wrap:wrap}nav b,nav .sp{display:none}.cols{grid-template-columns:1fr}}
+.card{background:var(--pn);border:1px solid var(--ln);border-radius:8px;padding:14px;min-width:0}
+.scanrow{display:flex;gap:8px;margin-bottom:12px}.scanrow input:first-child{font-family:'JetBrains Mono',monospace;font-size:17px}.scanrow .q{width:80px}
+.tbl{overflow-x:auto}table{border-collapse:collapse;width:100%}th{text-align:left;font-weight:600;color:var(--mut);font-size:13px}td,th{padding:7px 8px;border-bottom:1px solid var(--ln)}
+.tag{padding:1px 8px;border-radius:99px;font-size:12px;font-weight:600;border:1px solid currentColor}.tag.ok,.tag.info{color:var(--ok)}.tag.warn{color:var(--wn)}.tag.error{color:var(--er)}
+.pipe{list-style:none;margin:0;padding:0}.pipe li{display:grid;grid-template-columns:22px 78px 1fr;gap:6px;padding:7px 0;border-bottom:1px dashed var(--ln);animation:in .25s both}
+@keyframes in{from{opacity:0;transform:translateX(-6px)}}@media(prefers-reduced-motion:reduce){.pipe li{animation:none}}
+.pipe .i{width:12px;height:12px;border-radius:50%;margin-top:5px;background:var(--ok)}.pipe .warn .i{background:var(--wn)}.pipe .error .i{background:var(--er)}
+#toast{position:fixed;bottom:16px;right:16px;display:grid;gap:8px}#toast div{background:var(--ink);color:var(--bg);padding:10px 14px;border-radius:8px;max-width:340px}
+.empty{padding:22px;text-align:center;color:var(--mut)}.view{display:none}.view.on{display:block}.chk{display:grid;gap:8px}.chk div{display:flex;gap:8px;align-items:center}
+</style></head><body>
+<div id="login"><form id="lf"><h1>HHD Inventory</h1><span class="mut">Sign in to see handheld scans and stock.</span>
+<label>Username<input id="u" autocomplete="username" required></label><label>Password<input id="p" type="password" autocomplete="current-password" required></label>
+<div class="err" id="le" role="alert"></div><button class="btn">Sign in</button></form></div>
+<div id="app"><nav><b>HHD Inventory</b><button data-v="live" class="on">Live scans</button><button data-v="inv">Inventory</button><button data-v="dev">Devices</button><button data-v="tr">Troubleshoot</button><button data-v="us" id="nus">Users</button><div class="sp"></div><button id="out">Sign out</button></nav>
+<main>
+<div class="top"><h1 id="vt">Live scans</h1><span class="pill wait" id="conn"><i class="dot"></i><span>Connecting</span></span><span class="pill" id="who"></span></div>
+<section class="view on" id="v-live"><div class="stats" id="stats"></div>
+<div class="cols"><div class="card"><h2>Virtual handheld</h2><form class="scanrow" id="sf"><input id="se" placeholder="Scan or type EAN / tag code" autocomplete="off" required aria-label="Code"><input class="q" id="sq" type="number" value="1" aria-label="Quantity"><input class="q" id="sd" value="web-sim" aria-label="Device"><button class="btn">Send</button></form>
+<h2>Recent scans</h2><div class="tbl"><table><thead><tr><th>Time</th><th>Code</th><th>Qty</th><th>Device</th><th>Status</th></tr></thead><tbody id="scans"></tbody></table></div></div>
+<div class="card"><h2>What happened to the last scan</h2><ul class="pipe" id="pipe"><li class="empty" style="display:block">Send a scan. Each processing step shows here as it runs.</li></ul></div></div></section>
+<section class="view" id="v-inv"><div class="card"><div class="scanrow"><input id="iq" placeholder="Search code, name or location" aria-label="Search"><a class="btn g" id="csv" href="#" style="text-decoration:none;padding:8px 14px;white-space:nowrap">Export CSV</a></div>
+<div class="tbl"><table><thead><tr><th>Code</th><th>Name</th><th>Stock</th><th>Location</th><th></th></tr></thead><tbody id="items"></tbody></table></div></div></section>
+<section class="view" id="v-dev"><div class="card tbl"><table><thead><tr><th>Device</th><th>Scans</th><th>Flagged</th><th>Last seen</th></tr></thead><tbody id="devs"></tbody></table></div></section>
+<section class="view" id="v-tr"><div class="cols"><div class="card"><h2>Connection checks</h2><div class="chk" id="chk"></div><button class="btn g" id="rc" style="margin-top:12px">Run checks again</button></div>
+<div class="card"><h2>Event log</h2><select id="lv" aria-label="Level"><option value="">All levels</option><option>warn</option><option>error</option></select><div class="tbl"><table><tbody id="evs"></tbody></table></div></div></div></section>
+<section class="view" id="v-us"><div class="cols"><div class="card"><h2>Add user</h2><form id="uf" class="chk"><input id="nu" placeholder="Username" required><input id="np" type="password" placeholder="Password (8+ characters)" required><select id="nr"><option>operator</option><option>admin</option></select><button class="btn">Create user</button></form></div>
+<div class="card tbl"><h2>Users</h2><table><tbody id="ul"></tbody></table></div></div></section>
+</main></div><div id="toast" aria-live="polite"></div>
+<script>
+const $=s=>document.querySelector(s),esc=s=>String(s??'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+let T=localStorage.t||'',ROLE='',ES,evs=[],scans=[],items=[];
+const toast=(m)=>{const d=document.createElement('div');d.textContent=m;$('#toast').append(d);setTimeout(()=>d.remove(),4500)};
+async function api(p,m='GET',b){let r;try{r=await fetch('/api'+p,{method:m,headers:{'Content-Type':'application/json',Authorization:'Bearer '+T},body:b?JSON.stringify(b):undefined})}catch{toast('Cannot reach the server. Check your internet connection.');throw 0}
+ const j=await r.json().catch(()=>({}));if(r.status===401&&T){logout();throw 0}if(!r.ok){toast(j.error||'Request failed ('+r.status+')');throw 0}return j}
+$('#lf').onsubmit=async e=>{e.preventDefault();$('#le').textContent='';try{const r=await fetch('/api/login',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({username:$('#u').value,password:$('#p').value})});const j=await r.json();
+ if(!r.ok)return $('#le').textContent=j.error;T=localStorage.t=j.token;localStorage.r=j.role;localStorage.n=j.user;boot()}catch{$('#le').textContent='Cannot reach the server. Check your connection.'}};
+function logout(){localStorage.clear();T='';ES&&ES.close();$('#app').style.display='none';$('#login').style.display='grid'}$('#out').onclick=logout;
+const t=s=>new Date(s).toLocaleTimeString();
+const row=s=>`<tr><td>${t(s.ts)}</td><td class="c">${esc(s.ean)}</td><td>${s.qty}</td><td>${esc(s.device)}</td><td><span class="tag ${s.status}" title="${esc(s.note)}">${s.status==='ok'?'OK':'Review'}</span></td></tr>`;
+const drawScans=()=>$('#scans').innerHTML=scans.slice(0,25).map(row).join('')||'<tr><td colspan=5 class="empty">No scans yet. Send one above or from the CLI.</td></tr>';
+const drawEvs=()=>{const l=$('#lv').value;$('#evs').innerHTML=evs.filter(e=>!l||e.level===l).slice(0,150).map(e=>`<tr><td>${t(e.ts)}</td><td><span class="tag ${e.level}">${e.level}</span></td><td>${esc(e.step)}</td><td>${esc(e.msg)}</td></tr>`).join('')||'<tr><td class="empty">No events at this level.</td></tr>'};$('#lv').onchange=drawEvs;
+async function stats(){const s=await api('/api/stats'.slice(4));$('#stats').innerHTML=[['Items',s.items.n],['Units in stock',s.items.q],['Scans today',s.today],['Need review',s.flagged],['Viewers online',s.live]].map(x=>`<div class="stat"><b>${x[1]}</b>${x[0]}</div>`).join('')}
+function drawItems(){const q=$('#iq').value.toLowerCase();$('#items').innerHTML=items.filter(i=>(i.ean+i.name+i.location).toLowerCase().includes(q)).map(i=>`<tr><td class="c">${esc(i.ean)}</td><td><input data-e="${esc(i.ean)}" data-f="name" value="${esc(i.name)}" placeholder="Add name"></td><td><input data-e="${esc(i.ean)}" data-f="qty" type="number" value="${i.qty}" style="width:84px"></td><td><input data-e="${esc(i.ean)}" data-f="location" value="${esc(i.location)}"></td><td>${ROLE==='admin'?`<button class="btn g" data-d="${esc(i.ean)}">Delete</button>`:''}</td></tr>`).join('')||'<tr><td colspan=5 class="empty">No items match. Scans create items automatically.</td></tr>'}$('#iq').oninput=drawItems;
+$('#items').onchange=async e=>{const r=e.target.closest('tr'),g=f=>r.querySelector(`[data-f=${f}]`).value,ean=e.target.dataset.e;await api('/items/'+encodeURIComponent(ean),'PUT',{name:g('name'),qty:+g('qty'),location:g('location')});toast('Saved '+ean)};
+$('#items').onclick=async e=>{const d=e.target.dataset.d;if(d&&confirm('Delete '+d+' and its stock?')){await api('/items/'+encodeURIComponent(d),'DELETE');load('inv')}};
+async function load(v){if(v==='inv'){items=await api('/items');drawItems()}if(v==='dev'){const d=await api('/devices');$('#devs').innerHTML=d.map(x=>`<tr><td>${esc(x.device)}</td><td>${x.scans}</td><td>${x.flagged}</td><td>${new Date(x.last_seen).toLocaleString()}</td></tr>`).join('')||'<tr><td class="empty">No devices have sent scans yet. Run: node cli/hhd.js shell</td></tr>'}
+ if(v==='tr'){evs=await api('/events');drawEvs();checks()}if(v==='us'&&ROLE==='admin'){const u=await api('/users');$('#ul').innerHTML=u.map(x=>`<tr><td>${esc(x.username)}</td><td>${x.role}</td></tr>`).join('')}if(v==='live'){scans=await api('/scans');drawScans();stats()}}
+async function checks(){const c=$('#chk'),R=[];const add=(ok,m)=>{R.push(`<div><span class="tag ${ok?'ok':'error'}">${ok?'Pass':'Fail'}</span>${m}</div>`);c.innerHTML=R.join('')};c.innerHTML='Running...';
+ let t0=performance.now();try{const h=await fetch('/api/health').then(r=>r.json());add(h.ok,`Server reachable (${Math.round(performance.now()-t0)} ms round trip)`);add(h.db,'Database responding')}catch{add(false,'Server unreachable. Check hosting status and your internet.')}
+ try{await api('/stats');add(true,'Your sign-in is valid')}catch{add(false,'Sign-in rejected. Sign in again.')}add(!!ES&&ES.readyState===1,'Live event stream connected'+(ES&&ES.readyState===1?'':'. Updates will not appear until it reconnects.'));
+ add(location.protocol==='https:'||location.hostname==='localhost','Connection is encrypted (HTTPS)'+(location.protocol==='https:'?'':'. Use HTTPS before sharing outside your network.'))}
+$('#rc').onclick=checks;
+function pipe(steps){$('#pipe').innerHTML=steps.map((s,i)=>`<li class="${s.level}" style="animation-delay:${i*90}ms"><i class="i"></i><b>${s.step}</b><span>${esc(s.msg)}</span></li>`).join('')}
+$('#sf').onsubmit=async e=>{e.preventDefault();try{const r=await api('/scan','POST',{ean:$('#se').value,qty:+$('#sq').value||1,device:$('#sd').value||'web-sim'});pipe(r.steps);r.ok&&(r.status==='ok'?toast('Stored. Stock is now '+r.stock):toast('Stored but flagged for review.'));$('#se').value='';$('#se').focus()}catch{}};
+$('#uf').onsubmit=async e=>{e.preventDefault();try{await api('/users','POST',{username:$('#nu').value,password:$('#np').value,role:$('#nr').value});toast('User created');e.target.reset();load('us')}catch{}};
+$('#csv').onclick=async e=>{e.preventDefault();const b=await fetch('/api/export.csv',{headers:{Authorization:'Bearer '+T}}).then(r=>r.blob());const a=document.createElement('a');a.href=URL.createObjectURL(b);a.download='inventory.csv';a.click()};
+document.querySelectorAll('nav [data-v]').forEach(b=>b.onclick=()=>{document.querySelectorAll('nav button,.view').forEach(x=>x.classList.remove('on'));b.classList.add('on');$('#v-'+b.dataset.v).classList.add('on');$('#vt').textContent=b.textContent;load(b.dataset.v)});
+function stream(){ES&&ES.close();ES=new EventSource('/api/stream?token='+T);const c=$('#conn');
+ ES.onopen=()=>{c.className='pill live';c.lastChild.textContent='Live'};ES.onerror=()=>{c.className='pill wait';c.lastChild.textContent='Reconnecting'};
+ ES.onmessage=m=>{const o=JSON.parse(m.data);if(o.type==='scan'){scans.unshift(o.s);drawScans();stats();if(o.s.device!==$('#sd').value)toast(`${o.s.device}: ${o.s.ean} x${o.s.qty}`)}
+  if(o.type==='event'){evs.unshift(o.e);$('#evs').innerHTML&&drawEvs();if(o.e.level==='error')toast('Error: '+o.e.msg)}if(o.type==='presence')stats()}}
+function boot(){ROLE=localStorage.r;$('#login').style.display='none';$('#app').style.display='grid';$('#who').textContent=localStorage.n+' ('+ROLE+')';$('#nus').style.display=ROLE==='admin'?'':'none';stream();load('live')}
+if(T)boot();
+</script></body></html>
