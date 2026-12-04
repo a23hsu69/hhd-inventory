@@ -5,6 +5,7 @@ const F=os.homedir()+'/.hhdrc.json';
 let cfg={server:'https://hhd-inventory.onrender.com',device:os.hostname()};
 try{cfg={...cfg,...JSON.parse(fs.readFileSync(F,'utf8'))}}catch{}
 const save=()=>fs.writeFileSync(F,JSON.stringify(cfg),{mode:0o600});
+if(!cfg.dkey){cfg.dkey=require('crypto').randomUUID();try{save()}catch{}}
 const w=(n,s)=>`\x1b[${n}m${s}\x1b[0m`,C={g:s=>w(32,s),y:s=>w(33,s),r:s=>w(31,s),c:s=>w(36,s),d:s=>w(2,s),b:s=>w(1,s)};
 let muted=false;
 const out=new Writable({write(ch,e,cb){if(!muted)process.stdout.write(ch,e);cb()}});
@@ -37,7 +38,7 @@ async function scan(){head();console.log(C.b('Scan / insert item')+C.d('   (leav
     console.log(`\n  ${C.b('Confirm:')} ${e}   qty ${q>0?'+':''}${q}   ${loc?'location '+loc:''}`);
     if((await ask('Send? (y/n)','y')).toLowerCase()!=='y'){console.log(C.d('  Cancelled.\n'));continue}
     console.log(C.d('\n  Sending to server...'));
-    try{await showSteps(await api('/api/scan','POST',{ean:e,qty:q,device:cfg.device,location:loc||undefined}))}catch(x){console.log(C.r('  '+x.message))}console.log()}}
+    try{await showSteps(await api('/api/scan','POST',{ean:e,qty:q,device:cfg.device,device_key:cfg.dkey,location:loc||undefined}))}catch(x){console.log(C.r('  '+x.message))}console.log()}}
 async function edit(){head();console.log(C.b('Set item name and location\n'));const e=await ask('Code');if(!e)return;let cur;
   try{cur=(await api('/api/items')).find(i=>i.ean===e)}catch(x){console.log(C.r(x.message));return pause()}
   console.log(cur?C.d(`  Current: name="${cur.name}"  location="${cur.location}"  stock=${cur.qty}`):C.y('  New item. It will be created.'));
@@ -53,7 +54,7 @@ async function view(){head();console.log(C.b('Stock\n'));const q=(await ask('Sea
 async function upload(){head();console.log(C.b('Batch upload from a file')+C.d('\n  Each line: code,quantity\n'));const f=await ask('File path');if(!f)return;let t;
   try{t=fs.readFileSync(f.replace(/^"|"$/g,''),'utf8')}catch{console.log(C.r('  Cannot read that file.'));return pause()}
   const scans=t.split(/\r?\n/).filter(Boolean).map(l=>{const[e,q]=l.split(',');return{ean:e.trim(),qty:q||1}});console.log(`  ${scans.length} reads found. Uploading...`);
-  try{const r=await api('/api/upload','POST',{device:cfg.device,scans});console.log(C.g(`  Received ${r.received}`)+(r.needs_review?C.y(`, ${r.needs_review} need review`):''))}catch(x){console.log(C.r('  '+x.message))}await pause()}
+  try{const r=await api('/api/upload','POST',{device:cfg.device,device_key:cfg.dkey,scans});console.log(C.g(`  Received ${r.received}`)+(r.needs_review?C.y(`, ${r.needs_review} need review`):''))}catch(x){console.log(C.r('  '+x.message))}await pause()}
 async function live(){head();console.log(C.b('Live server log')+C.d('   press Enter to stop\n'));const ac=new AbortController(),stop=rl.question('').then(()=>ac.abort());
   try{const r=await fetch(`${cfg.server}/api/stream?token=${cfg.token}`,{signal:ac.signal});if(!r.ok)throw new Error(r.status===401?'Session expired. Use option 7 to sign in.':'Server returned '+r.status);
     const d=new TextDecoder();let buf='';for await(const c of r.body){buf+=d.decode(c);let i;while((i=buf.indexOf('\n\n'))>-1){const m=buf.slice(0,i).match(/^data:(.*)$/m);buf=buf.slice(i+2);if(!m)continue;const o=JSON.parse(m[1]);
