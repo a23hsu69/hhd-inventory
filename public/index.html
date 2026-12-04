@@ -28,7 +28,11 @@ nav .sp{flex:1}main{padding:20px;min-width:0}
 .pipe .i{width:12px;height:12px;border-radius:50%;margin-top:5px;background:var(--ok)}.pipe .warn .i{background:var(--wn)}.pipe .error .i{background:var(--er)}
 #toast{position:fixed;bottom:16px;right:16px;display:grid;gap:8px}#toast div{background:var(--ink);color:var(--bg);padding:10px 14px;border-radius:8px;max-width:340px}
 .empty{padding:22px;text-align:center;color:var(--mut)}.view{display:none}.view.on{display:block}.chk{display:grid;gap:8px}.chk div{display:flex;gap:8px;align-items:center}
-</style></head><body>
+[hidden]{display:none!important}.af{display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:8px;margin-bottom:12px}
+.pdk{padding:10px 12px;border:1px solid var(--ln);border-radius:8px;background:var(--bg)}details{margin-bottom:12px}.mlr{margin:10px 0}
+.chip{display:inline-flex;align-items:center;gap:2px;border:1px solid var(--ln);border-radius:99px;padding:1px 4px 1px 10px;margin:2px;font-size:13px}.chip button{border:0;background:none;color:var(--mut);padding:0 6px}
+td select,td input:not([type=number]){min-width:110px}
+</style><script src="https://cdn.jsdelivr.net/npm/html5-qrcode@2.3.8/html5-qrcode.min.js"></script></head><body>
 <div id="login"><form id="lf"><h1>HHD Inventory</h1><span class="mut">Sign in to see handheld scans and stock.</span>
 <label>Username<input id="u" autocomplete="username" required></label><label>Password<input id="p" type="password" autocomplete="current-password" required></label>
 <div class="err" id="le" role="alert"></div><button class="btn">Sign in</button></form></div>
@@ -36,12 +40,15 @@ nav .sp{flex:1}main{padding:20px;min-width:0}
 <main>
 <div class="top"><h1 id="vt">Live scans</h1><span class="pill wait" id="conn"><i class="dot"></i><span>Connecting</span></span><span class="pill" id="who"></span></div>
 <section class="view on" id="v-live"><div class="stats" id="stats"></div>
-<div class="cols"><div class="card"><h2>Virtual handheld</h2><form class="scanrow" id="sf"><input id="se" placeholder="Scan or type EAN / tag code" autocomplete="off" required aria-label="Code"><input class="q" id="sq" type="number" value="1" aria-label="Quantity"><input class="q" id="sd" value="web-sim" aria-label="Device"><button class="btn">Send</button></form>
-<h2>Recent scans</h2><div class="tbl"><table><thead><tr><th>Time</th><th>Code</th><th>Qty</th><th>Device</th><th>Status</th></tr></thead><tbody id="scans"></tbody></table></div></div>
+<div class="cols"><div class="card"><h2>Virtual handheld</h2><form class="scanrow" id="sf"><input id="se" placeholder="Scan or type EAN / tag code" autocomplete="off" required aria-label="Code"><input class="q" id="sq" type="number" value="1" aria-label="Quantity"><input class="q" id="sd" value="web-sim" aria-label="Device"><button class="btn g" type="button" id="cb">Camera</button><button class="btn">Send</button></form>
+<div id="pd" style="display:none;margin-bottom:12px"><div id="pdk" class="pdk" hidden></div><div id="pdn" class="af" hidden><input id="pn" placeholder="Product name" aria-label="Product name"><select id="pc" aria-label="Category"></select><select id="ps" aria-label="Subcategory" disabled></select><select id="pcl" aria-label="Colour"></select><select id="pz" aria-label="Size"></select></div></div>
+<div id="cam" style="display:none;margin-bottom:12px"><div id="reader" style="max-width:420px;margin:auto"></div><div class="mut" id="camst" style="text-align:center;margin:8px 0" aria-live="polite"></div><div class="top" style="justify-content:center;margin:0"><label><input type="checkbox" id="auto" checked style="width:auto"> Auto-send each read</label><button class="btn g" type="button" id="cstop">Stop camera</button></div></div>
+<h2>Recent scans</h2><div class="tbl"><table><thead><tr><th>Time</th><th>Code</th><th>Product</th><th>Qty</th><th>Device</th><th>Status</th></tr></thead><tbody id="scans"></tbody></table></div></div>
 <div class="card"><h2>What happened to the last scan</h2><ul class="pipe" id="pipe"><li class="empty" style="display:block">Send a scan. Each processing step shows here as it runs.</li></ul></div></div></section>
 <section class="view" id="v-inv"><div class="card"><div class="scanrow"><input id="iq" placeholder="Search code, name or location" aria-label="Search"><button class="btn g" id="rf" type="button">Refresh</button><a class="btn g" id="csv" href="#" style="text-decoration:none;padding:8px 14px;white-space:nowrap">Export CSV</a></div>
-<form class="scanrow" id="af" style="flex-wrap:wrap"><input id="ac" placeholder="Code" required aria-label="Code" style="flex:1 1 140px"><input id="an" placeholder="Name" aria-label="Name" style="flex:1 1 140px"><input id="al" placeholder="Location" aria-label="Location" style="flex:1 1 120px"><input id="aq" class="q" type="number" placeholder="Qty" aria-label="Quantity"><button class="btn">Add item</button></form>
-<div class="tbl"><table><thead><tr><th>Code</th><th>Name</th><th>Stock</th><th>Location</th><th></th></tr></thead><tbody id="items"></tbody></table></div></div></section>
+<form id="af" class="af"><input id="ac" placeholder="Code" required aria-label="Code"><input id="an" placeholder="Product name" required aria-label="Product name"><select id="ak" aria-label="Category"></select><select id="as" aria-label="Subcategory" disabled></select><select id="acl" aria-label="Colour"></select><select id="az" aria-label="Size"></select><input id="al" placeholder="Location" aria-label="Location"><input id="aq" type="number" placeholder="Qty" aria-label="Quantity"><button class="btn">Add item</button></form>
+<details id="ml" style="display:none"><summary><b>Manage lists</b> <span class="mut">categories, subcategories, colours, sizes</span></summary><div id="mlb"></div></details>
+<div class="tbl"><table><thead><tr><th>Code</th><th>Name</th><th>Category</th><th>Subcategory</th><th>Colour</th><th>Size</th><th>Stock</th><th>Location</th><th></th></tr></thead><tbody id="items"></tbody></table></div></div></section>
 <section class="view" id="v-dev"><div class="card tbl"><table><thead><tr><th>Device</th><th>Scans</th><th>Flagged</th><th>Last seen</th></tr></thead><tbody id="devs"></tbody></table></div></section>
 <section class="view" id="v-tr"><div class="cols"><div class="card"><h2>Connection checks</h2><div class="chk" id="chk"></div><button class="btn g" id="rc" style="margin-top:12px">Run checks again</button></div>
 <div class="card"><h2>Event log</h2><select id="lv" aria-label="Level"><option value="">All levels</option><option>warn</option><option>error</option></select><div class="tbl"><table><tbody id="evs"></tbody></table></div></div></div></section>
@@ -58,12 +65,15 @@ $('#lf').onsubmit=async e=>{e.preventDefault();$('#le').textContent='';try{const
  if(!r.ok)return $('#le').textContent=j.error;T=localStorage.t=j.token;localStorage.r=j.role;localStorage.n=j.user;boot()}catch{$('#le').textContent='Cannot reach the server. Check your connection.'}};
 function logout(){localStorage.clear();T='';ES&&ES.close();$('#app').style.display='none';$('#login').style.display='grid'}$('#out').onclick=logout;
 const t=s=>new Date(s).toLocaleTimeString();
-const row=s=>`<tr><td>${t(s.ts)}</td><td class="c">${esc(s.ean)}</td><td>${s.qty}</td><td>${esc(s.device)}</td><td><span class="tag ${s.status}" title="${esc(s.note)}">${s.status==='ok'?'OK':'Review'}</span></td></tr>`;
-const drawScans=()=>$('#scans').innerHTML=scans.slice(0,25).map(row).join('')||'<tr><td colspan=5 class="empty">No scans yet. Send one above or from the CLI.</td></tr>';
+const row=s=>`<tr><td>${t(s.ts)}</td><td class="c">${esc(s.ean)}</td><td>${esc(s.name||'-')}</td><td>${s.qty}</td><td>${esc(s.device)}</td><td><span class="tag ${s.status}" title="${esc(s.note)}">${s.status==='ok'?'OK':'Review'}</span></td></tr>`;
+const drawScans=()=>$('#scans').innerHTML=scans.slice(0,25).map(row).join('')||'<tr><td colspan=6 class="empty">No scans yet. Send one above or from the CLI.</td></tr>';
 const drawEvs=()=>{const l=$('#lv').value;$('#evs').innerHTML=evs.filter(e=>!l||e.level===l).slice(0,150).map(e=>`<tr><td>${t(e.ts)}</td><td><span class="tag ${e.level}">${e.level}</span></td><td>${esc(e.step)}</td><td>${esc(e.msg)}</td></tr>`).join('')||'<tr><td class="empty">No events at this level.</td></tr>'};$('#lv').onchange=drawEvs;
 async function stats(){const s=await api('/api/stats'.slice(4));$('#stats').innerHTML=[['Items',s.items.n],['Units in stock',s.items.q],['Scans today',s.today],['Need review',s.flagged],['Viewers online',s.live]].map(x=>`<div class="stat"><b>${x[1]}</b>${x[0]}</div>`).join('')}
-function drawItems(){const q=$('#iq').value.toLowerCase();$('#items').innerHTML=items.filter(i=>(i.ean+i.name+i.location).toLowerCase().includes(q)).map(i=>`<tr><td class="c">${esc(i.ean)}</td><td><input data-e="${esc(i.ean)}" data-f="name" value="${esc(i.name)}" placeholder="Add name"></td><td><input data-e="${esc(i.ean)}" data-f="qty" type="number" value="${i.qty}" style="width:84px"></td><td><input data-e="${esc(i.ean)}" data-f="location" value="${esc(i.location)}"></td><td>${ROLE==='admin'?`<button class="btn g" data-d="${esc(i.ean)}">Delete</button>`:''}</td></tr>`).join('')||'<tr><td colspan=5 class="empty">No items match. Scans create items automatically.</td></tr>'}$('#iq').oninput=drawItems;
-$('#items').onchange=async e=>{const r=e.target.closest('tr'),g=f=>r.querySelector(`[data-f=${f}]`).value,ean=e.target.dataset.e;await api('/items/'+encodeURIComponent(ean),'PUT',{name:g('name'),qty:+g('qty'),location:g('location')});toast('Saved '+ean)};
+function drawItems(){const q=$('#iq').value.toLowerCase(),cats=Object.keys(CAT.categories),sel=(i,f,arr,v,ph)=>`<td><select data-e="${esc(i.ean)}" data-f="${f}" aria-label="${ph}">${optHtml(arr,v,'-')}</select></td>`;
+ $('#items').innerHTML=items.filter(i=>[i.ean,i.name,i.category,i.subcategory,i.colour,i.size,i.location].join(' ').toLowerCase().includes(q)).map(i=>`<tr><td class="c">${esc(i.ean)}</td><td><input data-e="${esc(i.ean)}" data-f="name" value="${esc(i.name)}" placeholder="Add name"></td>${sel(i,'category',cats,i.category,'Category')}${sel(i,'subcategory',CAT.categories[i.category]||[],i.subcategory,'Subcategory')}${sel(i,'colour',CAT.colours,i.colour,'Colour')}${sel(i,'size',CAT.sizes,i.size,'Size')}<td><input data-e="${esc(i.ean)}" data-f="qty" type="number" value="${i.qty}" style="width:84px"></td><td><input data-e="${esc(i.ean)}" data-f="location" value="${esc(i.location)}"></td><td>${ROLE==='admin'?`<button class="btn g" data-d="${esc(i.ean)}">Delete</button>`:''}</td></tr>`).join('')||'<tr><td colspan=9 class="empty">No items match. Scans create items automatically.</td></tr>'}$('#iq').oninput=drawItems;
+$('#items').onchange=async e=>{const t=e.target,r=t.closest('tr'),ean=t.dataset.e;if(!ean)return;const g=f=>r.querySelector(`[data-f="${f}"]`).value;
+ if(t.dataset.f==='category')r.querySelector('[data-f="subcategory"]').innerHTML=optHtml(CAT.categories[t.value]||[],'','-');
+ await api('/items/'+encodeURIComponent(ean),'PUT',{name:g('name'),qty:+g('qty'),location:g('location'),category:g('category'),subcategory:g('subcategory'),colour:g('colour'),size:g('size')});toast('Saved '+ean)};
 $('#items').onclick=async e=>{const d=e.target.dataset.d;if(d&&confirm('Delete '+d+' and its stock?')){await api('/items/'+encodeURIComponent(d),'DELETE');load('inv')}};
 async function load(v){if(v==='inv'){items=await api('/items');drawItems()}if(v==='dev'){const d=await api('/devices');$('#devs').innerHTML=d.map(x=>`<tr><td>${esc(x.device)}</td><td>${x.scans}</td><td>${x.flagged}</td><td>${new Date(x.last_seen).toLocaleString()}</td></tr>`).join('')||'<tr><td class="empty">No devices have sent scans yet. Run: node cli/hhd.js shell</td></tr>'}
  if(v==='tr'){evs=await api('/events');drawEvs();checks()}if(v==='us'&&ROLE==='admin'){const u=await api('/users');$('#ul').innerHTML=u.map(x=>`<tr><td>${esc(x.username)}</td><td>${x.role}</td></tr>`).join('')}if(v==='live'){scans=await api('/scans');drawScans();stats()}}
@@ -72,18 +82,56 @@ async function checks(){const c=$('#chk'),R=[];const add=(ok,m)=>{R.push(`<div><
  try{await api('/stats');add(true,'Your sign-in is valid')}catch{add(false,'Sign-in rejected. Sign in again.')}add(!!ES&&ES.readyState===1,'Live event stream connected'+(ES&&ES.readyState===1?'':'. Updates will not appear until it reconnects.'));
  add(location.protocol==='https:'||location.hostname==='localhost','Connection is encrypted (HTTPS)'+(location.protocol==='https:'?'':'. Use HTTPS before sharing outside your network.'))}
 $('#rc').onclick=checks;
-$('#af').onsubmit=async e=>{e.preventDefault();try{await api('/items/'+encodeURIComponent($('#ac').value.trim()),'PUT',{name:$('#an').value,location:$('#al').value,qty:$('#aq').value===''?undefined:+$('#aq').value});toast('Item saved');e.target.reset();load('inv')}catch{}};
+$('#af').onsubmit=async e=>{e.preventDefault();try{await api('/items/'+encodeURIComponent($('#ac').value.trim()),'PUT',{name:$('#an').value.trim(),category:$('#ak').value,subcategory:$('#as').value,colour:$('#acl').value,size:$('#az').value,location:$('#al').value,qty:$('#aq').value===''?undefined:+$('#aq').value});toast('Item saved');e.target.reset();cascade('#ak','#as');load('inv')}catch{}};
 function pipe(steps){$('#pipe').innerHTML=steps.map((s,i)=>`<li class="${s.level}" style="animation-delay:${i*90}ms"><i class="i"></i><b>${s.step}</b><span>${esc(s.msg)}</span></li>`).join('')}
-$('#sf').onsubmit=async e=>{e.preventDefault();try{const r=await api('/scan','POST',{ean:$('#se').value,qty:+$('#sq').value||1,device:$('#sd').value||'web-sim'});pipe(r.steps);r.ok&&(r.status==='ok'?toast('Stored. Stock is now '+r.stock):toast('Stored but flagged for review.'));$('#se').value='';$('#se').focus()}catch{}};
+
 $('#uf').onsubmit=async e=>{e.preventDefault();try{await api('/users','POST',{username:$('#nu').value,password:$('#np').value,role:$('#nr').value});toast('User created');e.target.reset();load('us')}catch{}};
 $('#csv').onclick=async e=>{e.preventDefault();const b=await fetch('/api/export.csv',{headers:{Authorization:'Bearer '+T}}).then(r=>r.blob());const a=document.createElement('a');a.href=URL.createObjectURL(b);a.download='inventory.csv';a.click()};
-function go(v){const b=document.querySelector(`nav [data-v="${v}"]`)||document.querySelector('nav [data-v="live"]');v=b.dataset.v;localStorage.v=v;document.querySelectorAll('nav button,.view').forEach(x=>x.classList.remove('on'));b.classList.add('on');$('#v-'+v).classList.add('on');$('#vt').textContent=b.textContent;load(v)}
+function go(v){if(v!=='live'&&H)camStop();const b=document.querySelector(`nav [data-v="${v}"]`)||document.querySelector('nav [data-v="live"]');v=b.dataset.v;localStorage.v=v;document.querySelectorAll('nav button,.view').forEach(x=>x.classList.remove('on'));b.classList.add('on');$('#v-'+v).classList.add('on');$('#vt').textContent=b.textContent;load(v)}
 document.querySelectorAll('nav [data-v]').forEach(b=>b.onclick=()=>go(b.dataset.v));
 $('#rf').onclick=()=>{load('inv');toast('Inventory refreshed')};
 function stream(){ES&&ES.close();ES=new EventSource('/api/stream?token='+T);const c=$('#conn');
  ES.onopen=()=>{c.className='pill live';c.lastChild.textContent='Live'};ES.onerror=()=>{c.className='pill wait';c.lastChild.textContent='Reconnecting'};
  ES.onmessage=m=>{const o=JSON.parse(m.data);if(o.type==='scan'){scans.unshift(o.s);drawScans();stats();if($('#v-inv').classList.contains('on')&&!$('#items').contains(document.activeElement))load('inv');if(o.s.device!==$('#sd').value)toast(`${o.s.device}: ${o.s.ean} x${o.s.qty}`)}
   if(o.type==='event'){evs.unshift(o.e);$('#evs').innerHTML&&drawEvs();if(o.e.level==='error')toast('Error: '+o.e.msg)}if(o.type==='presence')stats()}}
-function boot(){ROLE=localStorage.r;$('#login').style.display='none';$('#app').style.display='grid';$('#who').textContent=localStorage.n+' ('+ROLE+')';$('#nus').style.display=ROLE==='admin'?'':'none';stream();go(ROLE!=='admin'&&localStorage.v==='us'?'live':localStorage.v||'live')}
+function boot(){ROLE=localStorage.r;$('#login').style.display='none';$('#app').style.display='grid';$('#who').textContent=localStorage.n+' ('+ROLE+')';$('#nus').style.display=ROLE==='admin'?'':'none';$('#ml').style.display=ROLE==='admin'?'':'none';loadCat();stream();go(ROLE!=='admin'&&localStorage.v==='us'?'live':localStorage.v||'live')}
+let H=null,lastC='',lastT=0;
+function beep(ok=true){try{const c=new(window.AudioContext||window.webkitAudioContext)(),o=c.createOscillator();o.frequency.value=ok?880:300;o.connect(c.destination);o.start();setTimeout(()=>{o.stop();c.close()},ok?110:260)}catch{}}
+async function camStop(){try{H&&H.isScanning&&await H.stop();H&&H.clear()}catch{}H=null;$('#cam').style.display='none';$('#cb').textContent='Camera'}
+async function camStart(){if(!window.Html5Qrcode)return toast('Camera scanner did not load. Check your internet and refresh the page.');
+ if(!isSecureContext)return toast('The camera needs a secure link. Use the https:// address.');
+ $('#cam').style.display='block';$('#cb').textContent='Close camera';$('#camst').textContent='Starting camera...';
+ try{const F=Html5QrcodeSupportedFormats;H=new Html5Qrcode('reader',{formatsToSupport:[F.EAN_13,F.EAN_8,F.UPC_A,F.UPC_E,F.CODE_128,F.CODE_39,F.QR_CODE],experimentalFeatures:{useBarCodeDetectorIfSupported:true},verbose:false});
+  await H.start({facingMode:'environment'},{fps:10,qrbox:{width:280,height:160}},txt=>{const n=Date.now();if(txt===lastC&&n-lastT<2500)return;lastC=txt;lastT=n;beep(true);navigator.vibrate&&navigator.vibrate(60);
+   $('#se').value=txt;$('#camst').textContent='Read: '+txt;$('#auto').checked?doScan():lookShow()},()=>{});$('#camst').textContent='Point the camera at a barcode or QR code.'}
+ catch(e){await camStop();toast(/denied|permission|NotAllowed/i.test(String(e))?'Camera blocked. Allow camera access for this site in the browser address bar, then try again.':'Cannot start the camera: '+(e.message||e))}}
+$('#cb').onclick=()=>H?camStop():camStart();$('#cstop').onclick=camStop;
+let CAT={categories:{},colours:[],sizes:[]},busy=false,pdCode='';
+const optHtml=(arr,v,ph)=>`<option value="">${ph}</option>`+[...new Set([...arr,...(v&&!arr.includes(v)?[v]:[])])].map(o=>`<option${o===v?' selected':''}>${esc(o)}</option>`).join('');
+const strict=(arr,v,ph)=>optHtml(arr,arr.includes(v)?v:'',ph);
+function cascade(a,b){const s=$(b),list=CAT.categories[$(a).value]||[];s.innerHTML=strict(list,s.value,'Subcategory');s.disabled=!list.length}
+function applyCat(){const cats=Object.keys(CAT.categories);[['#pc','#ps'],['#ak','#as']].forEach(([a,b])=>{$(a).innerHTML=strict(cats,$(a).value,'Category');cascade(a,b)});
+ [['#pcl','colours','Colour'],['#acl','colours','Colour'],['#pz','sizes','Size'],['#az','sizes','Size']].forEach(([s,k,p])=>$(s).innerHTML=strict(CAT[k],$(s).value,p));if(ROLE==='admin')drawML();drawItems()}
+async function loadCat(){try{CAT=await api('/catalog');applyCat()}catch{}}
+function drawML(){const ch=(k,c,v)=>`<span class="chip">${esc(v)}<button type="button" data-rk="${k}" data-rc="${esc(c)}" data-rv="${esc(v)}" aria-label="Remove ${esc(v)}">×</button></span>`,add=(id,ph,k)=>`<div class="scanrow"><input id="${id}" placeholder="${ph}" aria-label="${ph}"><button class="btn g" type="button" data-add="${k}" data-in="${id}">Add</button></div>`;
+ $('#mlb').innerHTML=`<div class="mlr"><b>Categories</b>${Object.entries(CAT.categories).map(([k,s])=>`<div>${ch('category','',k)} › ${s.map(x=>ch('subcategory',k,x)).join('')||'<span class="mut">no subcategories</span>'}</div>`).join('')}${add('mc','New category','category')}<div class="scanrow"><select id="mcs" aria-label="Category for the new subcategory">${strict(Object.keys(CAT.categories),'','Category')}</select><input id="msv" placeholder="New subcategory" aria-label="New subcategory"><button class="btn g" type="button" data-add="subcategory" data-in="msv">Add</button></div></div><div class="mlr"><b>Colours</b> ${CAT.colours.map(v=>ch('colour','',v)).join('')}${add('mcol','New colour','colour')}</div><div class="mlr"><b>Sizes</b> ${CAT.sizes.map(v=>ch('size','',v)).join('')}${add('msz','New size','size')}</div>`}
+$('#mlb').onclick=async e=>{const b=e.target.closest('button');if(!b)return;try{
+ if(b.dataset.rk){if(!confirm('Remove "'+b.dataset.rv+'"? Items keep their saved value.'))return;CAT=await api('/catalog/remove','POST',{kind:b.dataset.rk,category:b.dataset.rc,value:b.dataset.rv})}
+ else if(b.dataset.add){const v=$('#'+b.dataset.in).value.trim();if(!v)return;CAT=await api('/catalog','POST',{kind:b.dataset.add,category:b.dataset.add==='subcategory'?$('#mcs').value:'',value:v})}else return;applyCat()}catch{}};
+async function lookup(c){try{const r=await fetch('/api/items/'+encodeURIComponent(c),{headers:{Authorization:'Bearer '+T}});return r.ok?await r.json():null}catch{return null}}
+function pdClear(){$('#pn').value='';$('#pc').selectedIndex=0;$('#pcl').selectedIndex=0;$('#pz').selectedIndex=0;cascade('#pc','#ps')}
+function pdShow(it,code){const p=$('#pd');if(!code){p.style.display='none';pdCode='';return}if(code!==pdCode){pdClear();pdCode=code}
+ const known=!!(it&&it.name);p.style.display='block';$('#pdk').hidden=!known;$('#pdn').hidden=known;
+ if(known)$('#pdk').innerHTML=`<b>${esc(it.name)}</b> <span class="mut">${[it.category,it.subcategory,it.colour,it.size].filter(Boolean).map(esc).join(' · ')||'no other details'} · stock ${it.qty}</span>`}
+async function lookShow(){const c=$('#se').value.trim();pdShow(c?await lookup(c):null,c)}
+$('#se').onchange=lookShow;$('#pc').onchange=()=>cascade('#pc','#ps');$('#ak').onchange=()=>cascade('#ak','#as');
+async function doScan(){if(busy)return;const code=$('#se').value.trim();if(!code)return;busy=true;
+ try{const it=await lookup(code);pdShow(it,code);const known=!!(it&&it.name);
+  if(!known&&!$('#pn').value.trim()){toast(it?'This item has no name yet. Add the details, then press Send.':'New code. Add the product details, then press Send.');$('#pn').focus();return}
+  const b={ean:code,qty:+$('#sq').value||1,device:$('#sd').value||'web-sim'};
+  if(!known)Object.assign(b,{name:$('#pn').value.trim(),category:$('#pc').value,subcategory:$('#ps').value,colour:$('#pcl').value,size:$('#pz').value});
+  const r=await api('/scan','POST',b);pipe(r.steps);if(!r.ok||r.status!=='ok')beep(false);r.ok&&toast(r.status==='ok'?'Stored. Stock is now '+r.stock:'Stored but flagged for review.');
+  $('#se').value='';pdShow(null,'');H||$('#se').focus()}catch{}finally{busy=false}}
+$('#sf').onsubmit=e=>{e.preventDefault();doScan()};
 if(T)boot();
 </script></body></html>

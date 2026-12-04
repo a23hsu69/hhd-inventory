@@ -1,0 +1,10 @@
+----------phase 1--------------
+
+1. add Product name, Product category, subcategory, colour, size in inventory scan tab in live scans 
+2. add Product name in recent scan
+3. cascade Add item in inventory 
+4. introduce dashboard for live analytics according to inventory canva
+5. connected devices, id permanently, maybe mac id or location
+6. introduce logs to every input, output, deletion, to specific actions like inventory inward outword, print upload for manifest
+7. User account heirarchy.
+8. Review click tab 
