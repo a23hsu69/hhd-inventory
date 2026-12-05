@@ -11,7 +11,7 @@ CREATE TABLE IF NOT EXISTS devices(id INTEGER PRIMARY KEY AUTOINCREMENT,code TEX
 CREATE TABLE IF NOT EXISTS audit(id INTEGER PRIMARY KEY,ts TEXT,user TEXT,role TEXT,action TEXT,entity TEXT,ref TEXT,detail TEXT,device_code TEXT DEFAULT '');`);
 const addCol=(t,c,d)=>{if(!db.prepare(`SELECT 1 FROM pragma_table_info('${t}') WHERE name=?`).get(c))db.exec(`ALTER TABLE ${t} ADD COLUMN ${c} ${d}`)};
 ['category','subcategory','colour','size'].forEach(c=>addCol('items',c,"TEXT DEFAULT ''"));
-[['items','deleted_at','TEXT'],['users','active','INTEGER DEFAULT 1'],['scans','device_code','TEXT'],['scans','mode',"TEXT DEFAULT ''"],['scans','ref',"TEXT DEFAULT ''"]].forEach(a=>addCol(...a));
+[['items','deleted_at','TEXT'],['items','reorder_level','INTEGER DEFAULT 0'],['users','active','INTEGER DEFAULT 1'],['scans','device_code','TEXT'],['scans','mode',"TEXT DEFAULT ''"],['scans','ref',"TEXT DEFAULT ''"]].forEach(a=>addCol(...a));
 db.exec("UPDATE users SET role='superadmin' WHERE role='admin'");
 if(!db.prepare('SELECT 1 FROM catalog').get()){const ins=db.prepare('INSERT OR IGNORE INTO catalog(kind,category,value) VALUES(?,?,?)');
   for(const[c,subs]of Object.entries({Electronics:['Mobiles','Accessories','Audio'],Apparel:['Men','Women','Kids'],General:['Other']})){ins.run('category','',c);subs.forEach(x=>ins.run('subcategory',c,x))}
@@ -27,7 +27,7 @@ const send=o=>{const m=`data:${JSON.stringify(o)}\n\n`;clients.forEach(r=>r.writ
 function log(level,step,msg,device=''){const e={ts:now(),level,step,msg,device};
   e.id=db.prepare('INSERT INTO events(ts,level,step,msg,device) VALUES(?,?,?,?,?)').run(e.ts,level,step,msg,device).lastInsertRowid;send({type:'event',e});}
 function audit(uo,action,entity='',ref='',detail='',dev=''){db.prepare('INSERT INTO audit(ts,user,role,action,entity,ref,detail,device_code) VALUES(?,?,?,?,?,?,?,?)').run(now(),(uo&&uo.u)||'system',(uo&&uo.r)||'',action,entity,String(ref),typeof detail==='string'?detail:JSON.stringify(detail),dev)}
-const pickI=i=>i&&{name:i.name,category:i.category,subcategory:i.subcategory,colour:i.colour,size:i.size,qty:i.qty,location:i.location};
+const pickI=i=>i&&{name:i.name,category:i.category,subcategory:i.subcategory,colour:i.colour,size:i.size,qty:i.qty,location:i.location,reorder_level:i.reorder_level};
 function newDevice(key,name,status,by){const id=db.prepare('INSERT INTO devices(dkey,name,status,first_seen,last_seen,reg_by) VALUES(?,?,?,?,?,?)').run(key,name,status,now(),now(),by).lastInsertRowid,code='DEV-'+String(id).padStart(4,'0');
   db.prepare('UPDATE devices SET code=? WHERE id=?').run(code,id);return db.prepare('SELECT * FROM devices WHERE id=?').get(id)}
 if(!db.prepare('SELECT 1 FROM devices').get())for(const{device}of db.prepare("SELECT DISTINCT device FROM scans WHERE device IS NOT NULL AND device!=''").all())newDevice('name:'+device,device,'approved','migration');
@@ -84,8 +84,8 @@ app.post('/api/upload',auth,need(2),(req,res)=>{const{scans=[]}=req.body||{},g=g
   log(bad?'warn':'info','upload',`Batch finished: ${r.length-bad} clean, ${bad} need review`,g.d.name);res.json({received:r.length,needs_review:bad})});
 app.get('/api/items',auth,(req,res)=>res.json(db.prepare(`SELECT * FROM items WHERE deleted_at IS ${req.query.deleted==='1'&&req.user.lv>=4?'NOT NULL':'NULL'} ORDER BY updated_at DESC`).all()));
 app.get('/api/items/:ean',auth,(req,res)=>{const i=db.prepare('SELECT * FROM items WHERE ean=?').get(req.params.ean);i?res.json(i):res.status(404).json({error:'Not found'})});
-app.put('/api/items/:ean',auth,need(3),(req,res)=>{const e=req.params.ean,b=req.body||{},v=['name','qty','location','category','subcategory','colour','size'].map(k=>b[k]??null),before=db.prepare('SELECT * FROM items WHERE ean=?').get(e);
-  db.prepare("INSERT INTO items(ean,name,qty,location,category,subcategory,colour,size,updated_at) VALUES(?,COALESCE(?,''),COALESCE(?,0),COALESCE(?,''),COALESCE(?,''),COALESCE(?,''),COALESCE(?,''),COALESCE(?,''),?) ON CONFLICT(ean) DO UPDATE SET name=COALESCE(?,name),qty=COALESCE(?,qty),location=COALESCE(?,location),category=COALESCE(?,category),subcategory=COALESCE(?,subcategory),colour=COALESCE(?,colour),size=COALESCE(?,size),updated_at=?")
+app.put('/api/items/:ean',auth,need(3),(req,res)=>{const e=req.params.ean,b=req.body||{},v=['name','qty','location','category','subcategory','colour','size','reorder_level'].map(k=>b[k]??null),before=db.prepare('SELECT * FROM items WHERE ean=?').get(e);
+  db.prepare("INSERT INTO items(ean,name,qty,location,category,subcategory,colour,size,reorder_level,updated_at) VALUES(?,COALESCE(?,''),COALESCE(?,0),COALESCE(?,''),COALESCE(?,''),COALESCE(?,''),COALESCE(?,''),COALESCE(?,''),COALESCE(?,0),?) ON CONFLICT(ean) DO UPDATE SET name=COALESCE(?,name),qty=COALESCE(?,qty),location=COALESCE(?,location),category=COALESCE(?,category),subcategory=COALESCE(?,subcategory),colour=COALESCE(?,colour),size=COALESCE(?,size),reorder_level=COALESCE(?,reorder_level),updated_at=?")
    .run(e,...v,now(),...v,now());audit(req.user,before?'item_edit':'item_create','item',e,{before:pickI(before),after:pickI(db.prepare('SELECT * FROM items WHERE ean=?').get(e))});log('info','edit',`${req.user.u} saved ${e}`);res.json({ok:true})});
 app.delete('/api/items/:ean',auth,need(4),(req,res)=>{const i=db.prepare('SELECT * FROM items WHERE ean=? AND deleted_at IS NULL').get(req.params.ean);if(!i)return res.status(404).json({error:'Not found'});
   db.prepare('UPDATE items SET deleted_at=? WHERE ean=?').run(now(),i.ean);audit(req.user,'item_delete','item',i.ean,{before:pickI(i)});log('warn','edit',`${req.user.u} deleted ${i.ean}`);res.json({ok:true})});
@@ -110,6 +110,15 @@ app.put('/api/devices/:id',auth,need(4),(req,res)=>{const b=req.body||{},d=db.pr
   const f=['name','serial','mac','location','status'],v=f.map(k=>b[k]===undefined?null:String(b[k]).trim().slice(0,60));
   db.prepare(`UPDATE devices SET ${f.map(k=>k+'=COALESCE(?,'+k+')').join(',')} WHERE id=?`).run(...v,d.id);
   audit(req.user,b.status&&b.status!==d.status?'device_'+b.status:'device_edit','device',d.code,{before:{name:d.name,serial:d.serial,mac:d.mac,location:d.location,status:d.status},after:b},d.code);res.json({ok:true})});
+app.get('/api/dashboard',auth,(req,res)=>{const tz=parseInt(req.query.tz)||0,mod=`${-tz>=0?'+':''}${-tz} minutes`,g=(x,...a)=>db.prepare(x).get(...a),q=(x,...a)=>db.prepare(x).all(...a),
+  loc=ms=>new Date(Date.now()-tz*6e4-ms).toISOString().slice(0,10),today=loc(0),since=loc(6*864e5),tot=g('SELECT COUNT(*) n,COALESCE(SUM(qty),0) q FROM items WHERE deleted_at IS NULL');
+  res.json({items:tot.n,units:tot.q,today:g('SELECT COUNT(*) n FROM scans WHERE date(ts,?)=?',mod,today).n,flagged:g("SELECT COUNT(*) n FROM scans WHERE status!='ok'").n,
+   devices:{active:g("SELECT COUNT(*) n FROM devices WHERE status='approved' AND last_seen>?",new Date(Date.now()-3e5).toISOString()).n,pending:g("SELECT COUNT(*) n FROM devices WHERE status='pending'").n,total:g('SELECT COUNT(*) n FROM devices').n},
+   byCategory:q("SELECT COALESCE(NULLIF(category,''),'Uncategorised') name,COUNT(*) items,SUM(qty) qty FROM items WHERE deleted_at IS NULL GROUP BY name ORDER BY qty DESC LIMIT 8"),
+   daily:q("SELECT date(ts,?) day,COUNT(*) scans,SUM(CASE WHEN qty>0 THEN qty ELSE 0 END) inward,SUM(CASE WHEN qty<0 THEN -qty ELSE 0 END) outward FROM scans WHERE date(ts,?)>=? GROUP BY day ORDER BY day",mod,mod,since),
+   top:q("SELECT s.ean,COALESCE(NULLIF(i.name,''),s.ean) name,COUNT(*) scans FROM scans s LEFT JOIN items i ON i.ean=s.ean WHERE date(s.ts,?)>=? GROUP BY s.ean ORDER BY scans DESC LIMIT 5",mod,since),
+   low:q("SELECT ean,COALESCE(NULLIF(name,''),ean) name,qty,reorder_level FROM items WHERE deleted_at IS NULL AND reorder_level>0 AND qty<=reorder_level ORDER BY qty LIMIT 8"),
+   recent:q("SELECT s.ts,s.ean,s.qty,s.status,s.mode,s.device,COALESCE(NULLIF(i.name,''),s.ean) name FROM scans s LEFT JOIN items i ON i.ean=s.ean ORDER BY s.id DESC LIMIT 8")})});
 app.get('/api/stats',auth,(_,res)=>res.json({items:db.prepare('SELECT COUNT(*) n,COALESCE(SUM(qty),0) q FROM items WHERE deleted_at IS NULL').get(),today:db.prepare('SELECT COUNT(*) n FROM scans WHERE ts>=?').get(now().slice(0,10)).n,flagged:db.prepare("SELECT COUNT(*) n FROM scans WHERE status!='ok'").get().n,live:clients.size}));
 app.get('/api/export.csv',auth,(_,res)=>{const q=s=>`"${String(s??'').replace(/"/g,'""')}"`;
   res.type('text/csv').send('ean,name,category,subcategory,colour,size,qty,location,updated_at\n'+db.prepare('SELECT * FROM items WHERE deleted_at IS NULL').all().map(i=>[i.ean,i.name,i.category,i.subcategory,i.colour,i.size,i.qty,i.location,i.updated_at].map(q).join(',')).join('\n'))});
