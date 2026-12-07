@@ -8,11 +8,14 @@ CREATE TABLE IF NOT EXISTS scans(id INTEGER PRIMARY KEY,ts TEXT,ean TEXT,qty INT
 CREATE TABLE IF NOT EXISTS events(id INTEGER PRIMARY KEY,ts TEXT,level TEXT,step TEXT,msg TEXT,device TEXT);
 CREATE TABLE IF NOT EXISTS catalog(kind TEXT,category TEXT DEFAULT '',value TEXT,UNIQUE(kind,category,value));
 CREATE TABLE IF NOT EXISTS devices(id INTEGER PRIMARY KEY AUTOINCREMENT,code TEXT UNIQUE,dkey TEXT UNIQUE,name TEXT,serial TEXT DEFAULT '',mac TEXT DEFAULT '',location TEXT DEFAULT '',status TEXT DEFAULT 'pending',first_seen TEXT,last_seen TEXT,reg_by TEXT);
-CREATE TABLE IF NOT EXISTS audit(id INTEGER PRIMARY KEY,ts TEXT,user TEXT,role TEXT,action TEXT,entity TEXT,ref TEXT,detail TEXT,device_code TEXT DEFAULT '');`);
+CREATE TABLE IF NOT EXISTS audit(id INTEGER PRIMARY KEY,ts TEXT,user TEXT,role TEXT,action TEXT,entity TEXT,ref TEXT,detail TEXT,device_code TEXT DEFAULT '');
+CREATE TABLE IF NOT EXISTS manifests(id INTEGER PRIMARY KEY AUTOINCREMENT,ref TEXT UNIQUE,title TEXT DEFAULT '',kind TEXT,status TEXT DEFAULT 'open',created_by TEXT,created_at TEXT,closed_at TEXT,closed_by TEXT);
+CREATE TABLE IF NOT EXISTS manifest_lines(id INTEGER PRIMARY KEY,manifest_id INTEGER,ean TEXT,expected INTEGER,name TEXT DEFAULT '');`);
 const addCol=(t,c,d)=>{if(!db.prepare(`SELECT 1 FROM pragma_table_info('${t}') WHERE name=?`).get(c))db.exec(`ALTER TABLE ${t} ADD COLUMN ${c} ${d}`)};
 ['category','subcategory','colour','size'].forEach(c=>addCol('items',c,"TEXT DEFAULT ''"));
-[['items','deleted_at','TEXT'],['items','reorder_level','INTEGER DEFAULT 0'],['users','active','INTEGER DEFAULT 1'],['scans','device_code','TEXT'],['scans','mode',"TEXT DEFAULT ''"],['scans','ref',"TEXT DEFAULT ''"]].forEach(a=>addCol(...a));
+[['items','deleted_at','TEXT'],['items','reorder_level','INTEGER DEFAULT 0'],['users','active','INTEGER DEFAULT 1'],['scans','device_code','TEXT'],['scans','mode',"TEXT DEFAULT ''"],['scans','ref',"TEXT DEFAULT ''"],['scans','review',"TEXT DEFAULT ''"],['scans','reviewed_by','TEXT'],['scans','reviewed_at','TEXT'],['scans','review_note','TEXT'],['scans','applied','INTEGER']].forEach(a=>addCol(...a));
 db.exec("UPDATE users SET role='superadmin' WHERE role='admin'");
+db.exec("UPDATE scans SET review='pending' WHERE status!='ok' AND COALESCE(review,'')=''");
 if(!db.prepare('SELECT 1 FROM catalog').get()){const ins=db.prepare('INSERT OR IGNORE INTO catalog(kind,category,value) VALUES(?,?,?)');
   for(const[c,subs]of Object.entries({Electronics:['Mobiles','Accessories','Audio'],Apparel:['Men','Women','Kids'],General:['Other']})){ins.run('category','',c);subs.forEach(x=>ins.run('subcategory',c,x))}
   ['Black','White','Grey','Red','Blue','Green'].forEach(v=>ins.run('colour','',v));['XS','S','M','L','XL','Free size'].forEach(v=>ins.run('size','',v))}
@@ -65,12 +68,12 @@ function process_scan(uo,b,dev){let{ean,qty=1,location,ts,mode,ref,name,category
   if(it){step('match','info',`Known item "${it.name||'unnamed'}" (stock ${it.qty})`);
     const fill=Object.keys(det).filter(k=>det[k]&&!it[k]);
     if(fill.length){db.prepare(`UPDATE items SET ${fill.map(k=>k+'=?').join(',')} WHERE ean=?`).run(...fill.map(k=>det[k]),ean);step('match','info','Filled missing details: '+fill.join(', '));audit(uo,'item_edit','item',ean,{filled:fill.map(k=>[k,det[k]])},dev.code)}}
-  else{db.prepare('INSERT INTO items(ean,name,qty,location,category,subcategory,colour,size,updated_at) VALUES(?,?,0,?,?,?,?,?,?)').run(ean,det.name,location||'',det.category,det.subcategory,det.colour,det.size,now());it={qty:0};audit(uo,'item_create','item',ean,det,dev.code);
+  else{db.prepare('INSERT INTO items(ean,name,qty,location,category,subcategory,colour,size,updated_at) VALUES(?,?,0,?,?,?,?,?,?)').run(ean,det.name,location||'',det.category,det.subcategory,det.colour,det.size,now());it={qty:0};audit(uo,'item_create','item',ean,det,dev.code);if(!det.name){status='warn';note=note||'new item without a name'}
     step('match',det.name?'info':'warn',det.name?`New item created: ${det.name}${det.category?' ('+det.category+(det.subcategory?' > '+det.subcategory:'')+')':''}`:'New code, item created without a name. Add details in Inventory.')}
   let nq=it.qty+qty;if(nq<0){step('stock','warn',`Removal of ${-qty} exceeds stock ${it.qty}. Clamped to 0.`);nq=0;status='warn';note=note||'removal exceeded stock'}
   db.prepare('UPDATE items SET qty=?,updated_at=?'+(location?',location=?':'')+' WHERE ean=?').run(...[nq,now()].concat(location?[location]:[],[ean]));
   step('store','info',`Stock ${it.qty} -> ${nq}`);
-  const id=db.prepare('INSERT INTO scans(ts,ean,qty,device,status,user,note,device_code,mode,ref) VALUES(?,?,?,?,?,?,?,?,?,?)').run(ts||now(),ean,qty,device,status,uo.u,note,dev.code,mode,ref).lastInsertRowid;
+  const id=db.prepare('INSERT INTO scans(ts,ean,qty,device,status,user,note,device_code,mode,ref,review,applied) VALUES(?,?,?,?,?,?,?,?,?,?,?,?)').run(ts||now(),ean,qty,device,status,uo.u,note,dev.code,mode,ref,status==='ok'?'':'pending',nq-it.qty).lastInsertRowid;
   audit(uo,'scan_'+mode,'item',ean,{qty,before:it.qty,after:nq,ref,status},dev.code);
   send({type:'scan',s:{id,ts:ts||now(),ean,qty,device,status,note,name:(db.prepare('SELECT name FROM items WHERE ean=?').get(ean)||{}).name||''}});step('done','info','Acknowledged to device');
   return{ok:true,status,stock:nq,steps};}
@@ -89,6 +92,12 @@ app.put('/api/items/:ean',auth,need(3),(req,res)=>{const e=req.params.ean,b=req.
    .run(e,...v,now(),...v,now());audit(req.user,before?'item_edit':'item_create','item',e,{before:pickI(before),after:pickI(db.prepare('SELECT * FROM items WHERE ean=?').get(e))});log('info','edit',`${req.user.u} saved ${e}`);res.json({ok:true})});
 app.delete('/api/items/:ean',auth,need(4),(req,res)=>{const i=db.prepare('SELECT * FROM items WHERE ean=? AND deleted_at IS NULL').get(req.params.ean);if(!i)return res.status(404).json({error:'Not found'});
   db.prepare('UPDATE items SET deleted_at=? WHERE ean=?').run(now(),i.ean);audit(req.user,'item_delete','item',i.ean,{before:pickI(i)});log('warn','edit',`${req.user.u} deleted ${i.ean}`);res.json({ok:true})});
+app.post('/api/items/bulk',auth,need(4),(req,res)=>{const{action,eans}=req.body||{};
+  if(!['delete','restore'].includes(action)||!Array.isArray(eans)||!eans.length||eans.length>1000)return res.status(400).json({error:'Choose 1 to 1000 items.'});let n=0;
+  db.transaction(()=>{for(const e of eans.map(String)){const i=db.prepare('SELECT * FROM items WHERE ean=?').get(e);if(!i)continue;
+    if(action==='delete'&&!i.deleted_at){db.prepare('UPDATE items SET deleted_at=? WHERE ean=?').run(now(),e);audit(req.user,'item_delete','item',e,{before:pickI(i),bulk:true});n++}
+    else if(action==='restore'&&i.deleted_at){db.prepare('UPDATE items SET deleted_at=NULL,updated_at=? WHERE ean=?').run(now(),e);audit(req.user,'item_restore','item',e,{bulk:true});n++}}})();
+  log('warn','edit',`${req.user.u} bulk ${action}: ${n} item(s)`);res.json({ok:true,count:n})});
 app.post('/api/items/:ean/restore',auth,need(4),(req,res)=>{db.prepare('UPDATE items SET deleted_at=NULL,updated_at=? WHERE ean=?').run(now(),req.params.ean);audit(req.user,'item_restore','item',req.params.ean);log('info','edit',`${req.user.u} restored ${req.params.ean}`);res.json({ok:true})});
 const catalog=()=>{const r=db.prepare('SELECT * FROM catalog ORDER BY rowid').all(),o={categories:{},colours:[],sizes:[]};
   r.filter(x=>x.kind==='category').forEach(x=>o.categories[x.value]=[]);r.filter(x=>x.kind==='subcategory').forEach(x=>(o.categories[x.category]||(o.categories[x.category]=[])).push(x.value));
@@ -104,7 +113,9 @@ app.post('/api/catalog/remove',auth,need(4),(req,res)=>{const{kind,category='',v
   audit(req.user,'catalog_remove',kind,value,{category});log('warn','catalog',`${req.user.u} removed ${kind} "${value}"`);res.json(catalog())});
 app.get('/api/scans',auth,(_,res)=>res.json(db.prepare('SELECT s.*,i.name FROM scans s LEFT JOIN items i ON i.ean=s.ean ORDER BY s.id DESC LIMIT 200').all()));
 app.get('/api/events',auth,(_,res)=>res.json(db.prepare('SELECT * FROM events ORDER BY id DESC LIMIT 300').all()));
-app.get('/api/devices',auth,(_,res)=>res.json(db.prepare("SELECT d.*,(SELECT COUNT(*) FROM scans s WHERE s.device_code=d.code) scans,(SELECT COUNT(*) FROM scans s WHERE s.device_code=d.code AND s.status!='ok') flagged FROM devices d ORDER BY d.last_seen DESC").all()));
+const DC='d.id,d.code,d.name,d.serial,d.mac,d.location,d.status,d.first_seen,d.last_seen,d.reg_by';
+app.get('/api/device',auth,(req,res)=>{const d=db.prepare(`SELECT ${DC} FROM devices d WHERE d.dkey=?`).get(String(req.query.key||''));d?res.json(d):res.status(404).json({error:'This device registers on its first scan.'})});
+app.get('/api/devices',auth,(_,res)=>res.json(db.prepare(`SELECT ${DC},(SELECT COUNT(*) FROM scans s WHERE s.device_code=d.code) scans,(SELECT COUNT(*) FROM scans s WHERE s.device_code=d.code AND s.status!='ok') flagged FROM devices d ORDER BY d.last_seen DESC`).all()));
 app.put('/api/devices/:id',auth,need(4),(req,res)=>{const b=req.body||{},d=db.prepare('SELECT * FROM devices WHERE id=?').get(req.params.id);if(!d)return res.status(404).json({error:'Not found'});
   if(b.status&&!['approved','pending','blocked'].includes(b.status))return res.status(400).json({error:'Bad status.'});
   const f=['name','serial','mac','location','status'],v=f.map(k=>b[k]===undefined?null:String(b[k]).trim().slice(0,60));
@@ -112,14 +123,14 @@ app.put('/api/devices/:id',auth,need(4),(req,res)=>{const b=req.body||{},d=db.pr
   audit(req.user,b.status&&b.status!==d.status?'device_'+b.status:'device_edit','device',d.code,{before:{name:d.name,serial:d.serial,mac:d.mac,location:d.location,status:d.status},after:b},d.code);res.json({ok:true})});
 app.get('/api/dashboard',auth,(req,res)=>{const tz=parseInt(req.query.tz)||0,mod=`${-tz>=0?'+':''}${-tz} minutes`,g=(x,...a)=>db.prepare(x).get(...a),q=(x,...a)=>db.prepare(x).all(...a),
   loc=ms=>new Date(Date.now()-tz*6e4-ms).toISOString().slice(0,10),today=loc(0),since=loc(6*864e5),tot=g('SELECT COUNT(*) n,COALESCE(SUM(qty),0) q FROM items WHERE deleted_at IS NULL');
-  res.json({items:tot.n,units:tot.q,today:g('SELECT COUNT(*) n FROM scans WHERE date(ts,?)=?',mod,today).n,flagged:g("SELECT COUNT(*) n FROM scans WHERE status!='ok'").n,
+  res.json({items:tot.n,units:tot.q,today:g('SELECT COUNT(*) n FROM scans WHERE date(ts,?)=?',mod,today).n,flagged:g("SELECT COUNT(*) n FROM scans WHERE review='pending'").n,
    devices:{active:g("SELECT COUNT(*) n FROM devices WHERE status='approved' AND last_seen>?",new Date(Date.now()-3e5).toISOString()).n,pending:g("SELECT COUNT(*) n FROM devices WHERE status='pending'").n,total:g('SELECT COUNT(*) n FROM devices').n},
    byCategory:q("SELECT COALESCE(NULLIF(category,''),'Uncategorised') name,COUNT(*) items,SUM(qty) qty FROM items WHERE deleted_at IS NULL GROUP BY name ORDER BY qty DESC LIMIT 8"),
    daily:q("SELECT date(ts,?) day,COUNT(*) scans,SUM(CASE WHEN qty>0 THEN qty ELSE 0 END) inward,SUM(CASE WHEN qty<0 THEN -qty ELSE 0 END) outward FROM scans WHERE date(ts,?)>=? GROUP BY day ORDER BY day",mod,mod,since),
    top:q("SELECT s.ean,COALESCE(NULLIF(i.name,''),s.ean) name,COUNT(*) scans FROM scans s LEFT JOIN items i ON i.ean=s.ean WHERE date(s.ts,?)>=? GROUP BY s.ean ORDER BY scans DESC LIMIT 5",mod,since),
    low:q("SELECT ean,COALESCE(NULLIF(name,''),ean) name,qty,reorder_level FROM items WHERE deleted_at IS NULL AND reorder_level>0 AND qty<=reorder_level ORDER BY qty LIMIT 8"),
    recent:q("SELECT s.ts,s.ean,s.qty,s.status,s.mode,s.device,COALESCE(NULLIF(i.name,''),s.ean) name FROM scans s LEFT JOIN items i ON i.ean=s.ean ORDER BY s.id DESC LIMIT 8")})});
-app.get('/api/stats',auth,(_,res)=>res.json({items:db.prepare('SELECT COUNT(*) n,COALESCE(SUM(qty),0) q FROM items WHERE deleted_at IS NULL').get(),today:db.prepare('SELECT COUNT(*) n FROM scans WHERE ts>=?').get(now().slice(0,10)).n,flagged:db.prepare("SELECT COUNT(*) n FROM scans WHERE status!='ok'").get().n,live:clients.size}));
+app.get('/api/stats',auth,(_,res)=>res.json({items:db.prepare('SELECT COUNT(*) n,COALESCE(SUM(qty),0) q FROM items WHERE deleted_at IS NULL').get(),today:db.prepare('SELECT COUNT(*) n FROM scans WHERE ts>=?').get(now().slice(0,10)).n,flagged:db.prepare("SELECT COUNT(*) n FROM scans WHERE review='pending'").get().n,live:clients.size}));
 app.get('/api/export.csv',auth,(_,res)=>{const q=s=>`"${String(s??'').replace(/"/g,'""')}"`;
   res.type('text/csv').send('ean,name,category,subcategory,colour,size,qty,location,updated_at\n'+db.prepare('SELECT * FROM items WHERE deleted_at IS NULL').all().map(i=>[i.ean,i.name,i.category,i.subcategory,i.colour,i.size,i.qty,i.location,i.updated_at].map(q).join(',')).join('\n'))});
 app.get('/api/audit',auth,need(4),(req,res)=>{const a=String(req.query.action||''),u=String(req.query.user||'');res.json(db.prepare("SELECT * FROM audit WHERE (?='' OR action=?) AND (?='' OR user=?) ORDER BY id DESC LIMIT 300").all(a,a,u,u))});
@@ -139,6 +150,44 @@ app.put('/api/users/:id',auth,need(4),(req,res)=>{const t=db.prepare('SELECT * F
   if(b.password!==undefined&&String(b.password).length<8)return res.status(400).json({error:'Password needs 8+ characters.'});
   db.prepare('UPDATE users SET role=COALESCE(?,role),active=COALESCE(?,active),hash=COALESCE(?,hash) WHERE id=?').run(b.role??null,b.active===undefined?null:(b.active?1:0),b.password?bcrypt.hashSync(b.password,10):null,t.id);
   audit(a,'user_edit','user',t.username,{role:b.role,active:b.active,password_reset:!!b.password});log('info','users',`${a.u} edited ${t.username}`);res.json({ok:true})});
+const rvq=`SELECT s.*,COALESCE(NULLIF(i.name,''),s.ean) pname FROM scans s LEFT JOIN items i ON i.ean=s.ean`;
+app.get('/api/review',auth,need(3),(req,res)=>res.json(db.prepare(`${rvq} WHERE ${req.query.state==='done'?"s.review IN ('approved','rejected','edited')":"s.review='pending'"} ORDER BY s.id DESC LIMIT 200`).all()));
+const pend=(id,res)=>{const s=db.prepare('SELECT * FROM scans WHERE id=?').get(id);if(!s){res.status(404).json({error:'Not found'});return null}if(s.review!=='pending'){res.status(400).json({error:'This scan was already reviewed.'});return null}return s};
+const note200=b=>String((b||{}).note||'').slice(0,200);
+app.post('/api/review/:id/approve',auth,need(3),(req,res)=>{const s=pend(req.params.id,res);if(!s)return;db.prepare("UPDATE scans SET review='approved',reviewed_by=?,reviewed_at=?,review_note=? WHERE id=?").run(req.user.u,now(),note200(req.body),s.id);
+  audit(req.user,'review_approve','scan',s.ean,{id:s.id,qty:s.qty,reason:s.note},s.device_code);send({type:'review'});res.json({ok:true})});
+app.post('/api/review/:id/reject',auth,need(3),(req,res)=>{const s=pend(req.params.id,res);if(!s)return;
+  db.transaction(()=>{db.prepare('UPDATE items SET qty=MAX(0,qty-?),updated_at=? WHERE ean=?').run(s.applied??s.qty,now(),s.ean);db.prepare("UPDATE scans SET review='rejected',reviewed_by=?,reviewed_at=?,review_note=? WHERE id=?").run(req.user.u,now(),note200(req.body),s.id)})();
+  audit(req.user,'review_reject','scan',s.ean,{id:s.id,qty:s.qty,reversed:s.applied??s.qty},s.device_code);send({type:'review'});res.json({ok:true})});
+app.put('/api/review/:id',auth,need(3),(req,res)=>{const s=pend(req.params.id,res);if(!s)return;const b=req.body||{},ean=String(b.ean||s.ean).trim(),qty=b.qty===undefined?s.qty:parseInt(b.qty,10);
+  if(!Number.isInteger(qty))return res.status(400).json({error:'Quantity must be a whole number.'});if(!db.prepare('SELECT 1 FROM items WHERE ean=? AND deleted_at IS NULL').get(ean))return res.status(400).json({error:'Unknown item. Create it in Inventory first.'});
+  let after;db.transaction(()=>{db.prepare('UPDATE items SET qty=MAX(0,qty-?),updated_at=? WHERE ean=?').run(s.applied??s.qty,now(),s.ean);const cur=db.prepare('SELECT qty FROM items WHERE ean=?').get(ean).qty;after=Math.max(0,cur+qty);
+    db.prepare('UPDATE items SET qty=?,updated_at=? WHERE ean=?').run(after,now(),ean);db.prepare("UPDATE scans SET ean=?,qty=?,applied=?,status='ok',review='edited',reviewed_by=?,reviewed_at=?,review_note=?,note=? WHERE id=?").run(ean,qty,after-cur,req.user.u,now(),note200(b),(s.note?s.note+'; ':'')+'corrected',s.id)})();
+  audit(req.user,'review_edit','scan',ean,{id:s.id,before:{ean:s.ean,qty:s.qty},after:{ean,qty,stock:after}},s.device_code);send({type:'review'});res.json({ok:true,stock:after})});
+function parseLines(t){const L=String(t||'').split(/\r?\n/).filter(x=>x.trim());if(!L.length)return[];const sp=l=>l.split(',').map(x=>x.trim().replace(/^"|"$/g,''));let ci=0,qi=1,ni=2,i0=0;const h=sp(L[0]).map(x=>x.toLowerCase());
+  if(/^(ean|code)$/.test(h[0])){ci=0;qi=h.findIndex(x=>/^(qty|quantity|expected)$/.test(x));ni=h.indexOf('name');i0=1}
+  const m=new Map();for(const l of L.slice(i0)){const c=sp(l),e=c[ci];if(!e)continue;const q=parseInt(c[qi],10),o=m.get(e)||{ean:e,expected:0,name:''};o.expected+=q>0?q:1;if(ni>=0&&c[ni])o.name=c[ni];m.set(e,o)}return[...m.values()]}
+function recon(m){const lines=db.prepare("SELECT l.ean,l.expected,COALESCE(NULLIF(l.name,''),NULLIF(i.name,''),l.ean) name FROM manifest_lines l LEFT JOIN items i ON i.ean=l.ean WHERE l.manifest_id=? ORDER BY l.id").all(m.id),
+  got=Object.fromEntries(db.prepare("SELECT ean,SUM(ABS(qty)) q FROM scans WHERE ref=? AND mode=? AND COALESCE(review,'')!='rejected' GROUP BY ean").all(m.ref,m.kind).map(x=>[x.ean,x.q])),
+  out=lines.map(l=>{const r=got[l.ean]||0;return{...l,received:r,diff:r-l.expected,state:r===0?'missing':r<l.expected?'short':r>l.expected?'over':'ok'}}),known=new Set(lines.map(l=>l.ean)),
+  extra=Object.entries(got).filter(([e])=>!known.has(e)).map(([ean,q])=>({ean,received:q,name:(db.prepare('SELECT name FROM items WHERE ean=?').get(ean)||{}).name||ean}));
+  return{lines:out,extra,expected:out.reduce((a,l)=>a+l.expected,0),received:out.reduce((a,l)=>a+Math.min(l.received,l.expected),0)}}
+const mfFind=(id,res)=>{const m=db.prepare('SELECT * FROM manifests WHERE id=?').get(id);if(!m)res.status(404).json({error:'Manifest not found.'});return m};
+app.get('/api/manifests',auth,(req,res)=>{const st=req.query.status,ms=st?db.prepare('SELECT * FROM manifests WHERE status=? ORDER BY id DESC LIMIT 200').all(st):db.prepare('SELECT * FROM manifests ORDER BY id DESC LIMIT 200').all();
+  res.json(ms.map(m=>{const r=recon(m);return{id:m.id,ref:m.ref,title:m.title,kind:m.kind,status:m.status,created_at:m.created_at,created_by:m.created_by,expected:r.expected,received:r.received,lines:r.lines.length,extra:r.extra.length}}))});
+app.get('/api/manifests/:id',auth,(req,res)=>{const m=mfFind(req.params.id,res);if(m)res.json({...m,...recon(m)})});
+app.post('/api/manifests',auth,need(3),(req,res)=>{const b=req.body||{},ref=String(b.ref||'').trim(),kind=b.kind==='outward'?'outward':'inward',lines=parseLines(b.csv);
+  if(!ref||ref.length>40)return res.status(400).json({error:'Enter a reference of 1 to 40 characters.'});if(!lines.length)return res.status(400).json({error:'No items found. Add rows like: code,quantity,name'});if(lines.length>2000)return res.status(400).json({error:'Too many rows (limit 2000).'});
+  try{const id=db.transaction(()=>{const id=db.prepare('INSERT INTO manifests(ref,title,kind,created_by,created_at) VALUES(?,?,?,?,?)').run(ref,String(b.title||'').slice(0,100),kind,req.user.u,now()).lastInsertRowid;const ins=db.prepare('INSERT INTO manifest_lines(manifest_id,ean,expected,name) VALUES(?,?,?,?)');lines.forEach(l=>ins.run(id,l.ean,l.expected,l.name));return id})();
+    audit(req.user,'manifest_create','manifest',ref,{kind,lines:lines.length,units:lines.reduce((a,l)=>a+l.expected,0)});log('info','manifest',`${req.user.u} uploaded manifest ${ref} (${lines.length} lines)`);res.json({ok:true,id})}
+  catch{res.status(409).json({error:'A manifest with that reference already exists.'})}});
+app.post('/api/manifests/:id/close',auth,need(3),(req,res)=>{const m=mfFind(req.params.id,res);if(!m)return;const r=recon(m);db.prepare("UPDATE manifests SET status='closed',closed_at=?,closed_by=? WHERE id=?").run(now(),req.user.u,m.id);
+  audit(req.user,'manifest_close','manifest',m.ref,{expected:r.expected,received:r.received,short:r.lines.filter(l=>l.state==='short'||l.state==='missing').length,over:r.lines.filter(l=>l.state==='over').length,unexpected:r.extra.length});res.json({ok:true})});
+app.post('/api/manifests/:id/reopen',auth,need(4),(req,res)=>{const m=mfFind(req.params.id,res);if(!m)return;db.prepare("UPDATE manifests SET status='open',closed_at=NULL,closed_by=NULL WHERE id=?").run(m.id);audit(req.user,'manifest_reopen','manifest',m.ref);res.json({ok:true})});
+app.delete('/api/manifests/:id',auth,need(4),(req,res)=>{const m=mfFind(req.params.id,res);if(!m)return;db.transaction(()=>{db.prepare('DELETE FROM manifest_lines WHERE manifest_id=?').run(m.id);db.prepare('DELETE FROM manifests WHERE id=?').run(m.id)})();audit(req.user,'manifest_delete','manifest',m.ref,{status:m.status});res.json({ok:true})});
+app.post('/api/manifests/:id/print',auth,(req,res)=>{const m=mfFind(req.params.id,res);if(!m)return;audit(req.user,'manifest_print','manifest',m.ref);res.json({ok:true})});
+app.get('/api/manifests/:id/export.csv',auth,(req,res)=>{const m=mfFind(req.params.id,res);if(!m)return;const r=recon(m),q=x=>`"${String(x??'').replace(/"/g,'""')}"`;
+  res.type('text/csv').send('ean,name,expected,received,difference,result\n'+[...r.lines.map(l=>[l.ean,l.name,l.expected,l.received,l.diff,l.state]),...r.extra.map(x=>[x.ean,x.name,0,x.received,x.received,'unexpected'])].map(a=>a.map(q).join(',')).join('\n'))});
 app.get('/api/stream',auth,(req,res)=>{res.set({'Content-Type':'text/event-stream','Cache-Control':'no-cache',Connection:'keep-alive'});res.flushHeaders();res.write('retry:2000\n\n');
   clients.add(res);send({type:'presence',n:clients.size});req.on('close',()=>{clients.delete(res);send({type:'presence',n:clients.size})})});
 setInterval(()=>send({type:'ping'}),20000);
