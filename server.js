@@ -115,6 +115,11 @@ app.get('/api/scans',auth,(_,res)=>res.json(db.prepare('SELECT s.*,i.name FROM s
 app.get('/api/events',auth,(_,res)=>res.json(db.prepare('SELECT * FROM events ORDER BY id DESC LIMIT 300').all()));
 const DC='d.id,d.code,d.name,d.serial,d.mac,d.location,d.status,d.first_seen,d.last_seen,d.reg_by';
 app.get('/api/device',auth,(req,res)=>{const d=db.prepare(`SELECT ${DC} FROM devices d WHERE d.dkey=?`).get(String(req.query.key||''));d?res.json(d):res.status(404).json({error:'This device registers on its first scan.'})});
+app.put('/api/device',auth,(req,res)=>{const b=req.body||{},name=String(b.name||'').trim().slice(0,40),d=db.prepare('SELECT * FROM devices WHERE dkey=?').get(String(b.key||''));
+  if(!d)return res.status(404).json({error:'This device registers on its first scan.'});if(d.status==='blocked')return res.status(403).json({error:'This device is blocked.'});if(!name)return res.status(400).json({error:'Enter a name.'});
+  if(db.prepare('SELECT 1 FROM devices WHERE lower(name)=lower(?) AND id!=?').get(name,d.id))return res.status(409).json({error:'Another device already uses that name.'});
+  db.transaction(()=>{db.prepare('UPDATE devices SET name=? WHERE id=?').run(name,d.id);db.prepare('UPDATE scans SET device=? WHERE device_code=?').run(name,d.code)})();
+  audit(req.user,'device_edit','device',d.code,{before:{name:d.name},after:{name},self:true},d.code);log('info','device',`${d.code} renamed "${d.name}" to "${name}" by ${req.user.u}`,name);res.json({ok:true,name})});
 app.get('/api/devices',auth,(_,res)=>res.json(db.prepare(`SELECT ${DC},(SELECT COUNT(*) FROM scans s WHERE s.device_code=d.code) scans,(SELECT COUNT(*) FROM scans s WHERE s.device_code=d.code AND s.status!='ok') flagged FROM devices d ORDER BY d.last_seen DESC`).all()));
 app.put('/api/devices/:id',auth,need(4),(req,res)=>{const b=req.body||{},d=db.prepare('SELECT * FROM devices WHERE id=?').get(req.params.id);if(!d)return res.status(404).json({error:'Not found'});
   if(b.status&&!['approved','pending','blocked'].includes(b.status))return res.status(400).json({error:'Bad status.'});

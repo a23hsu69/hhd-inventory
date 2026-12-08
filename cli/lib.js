@@ -47,4 +47,5 @@ function showManifest(d){const p=d.expected?Math.round(d.received/d.expected*100
   const R={ok:C.g('Matched'),short:C.y('Short'),over:C.y('Over'),missing:C.r('Not received')};
   table([...d.lines.map(l=>[l.ean,l.name,l.expected,l.received,R[l.state]+(l.state==='short'||l.state==='over'?' '+Math.abs(l.diff):'')]),...d.extra.map(x=>[x.ean,x.name,0,x.received,C.y('Unexpected')])],['CODE','PRODUCT','EXPECTED','RECEIVED','RESULT'])}
 const showReview=rows=>rows.length?table(rows.map(s=>[s.id,s.pname,s.ean,(s.qty>0?'+':'')+s.qty,s.review_note||s.note||'-',s.device+'/'+s.user,s.review||'pending']),['ID','PRODUCT','CODE','QTY','REASON','FROM','STATE']):console.log(C.y('Nothing here.'));
-module.exports={findManifest,mfLine,showManifest,showReview,cfg,save,C,sleep,ask,secret,closeRL,login,api,getItem,deviceInfo,qload,qadd,sync,sendScan,showSteps,fmtItem,table,parseCsv,askDetails,pick};
+async function renameDevice(name){let on=false;try{await api('/api/device','PUT',{key:cfg.dkey,name});on=true}catch(e){if(e.status!==404)throw e}cfg.device=name;save();return on?'renamed':'local'}
+module.exports={renameDevice,findManifest,mfLine,showManifest,showReview,cfg,save,C,sleep,ask,secret,closeRL,login,api,getItem,deviceInfo,qload,qadd,sync,sendScan,showSteps,fmtItem,table,parseCsv,askDetails,pick};

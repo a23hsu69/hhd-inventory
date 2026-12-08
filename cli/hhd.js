@@ -18,6 +18,7 @@ const HELP=`HHD virtual client
   manifests [--open|--closed]   manifest new REF FILE.csv [--out] [--title T]   manifest REF
   manifest close|reopen|delete|export REF [--file F]   shell --manifest REF  (scan against a manifest)
   review                     flagged scans waiting       review done | approve|reject ID [--note N] | edit ID [--code C] [--qty N]
+  device [--name NEW]        show or rename this computer's device (the name is first set at login)
   health | menu              menu (or no command) opens the full-screen menu
   Add --json for machine output. Exit codes: 0 ok, 1 error, 2 network, 3 rejected, 4 queued offline.`;
 async function doScan({code,qty,mode,ref,location,det}){let it;try{it=await L.getItem(code)}catch(e){if(!e.net)throw e;it=undefined}
@@ -77,6 +78,8 @@ const cmds={
   if(sub==='approve'){await api(`/api/review/${id}/approve`,'POST',{note});console.log(C.g('Approved.'))}
   else if(sub==='reject'){await api(`/api/review/${id}/reject`,'POST',{note});console.log(C.g('Rejected. Stock reversed.'))}
   else{const b={note},c=opt('code'),q=opt('qty');if(c)b.ean=c;if(q!==undefined)b.qty=+q;const r=await api('/api/review/'+id,'PUT',b);console.log(C.g('Corrected. Stock now ')+r.stock)}},
+ async device(){const nn=opt('name');if(nn){const r=await L.renameDevice(nn.trim());console.log(C.g(r==='renamed'?'Device renamed to ':'Name saved; it registers under it on the first scan: ')+nn.trim())}
+  const d=await L.deviceInfo().catch(()=>null),o={name:cfg.device,id:d?d.code:null,status:d?d.status:'not registered yet',location:d&&d.location||null};say(o,x=>Object.entries(x).forEach(([k,v])=>console.log(k.padEnd(10)+(v??'-'))))},
  async health(){const t=Date.now(),r=await fetch(cfg.server+'/api/health',{signal:AbortSignal.timeout(90000)}).then(x=>x.json()).catch(()=>{throw Object.assign(new Error('Cannot reach '+cfg.server),{net:true})});say({...r,ms:Date.now()-t},()=>console.log(C.g('● ')+`Server OK (${Date.now()-t} ms)`))},
  async menu(){await require('./menu').run()},
  help(){console.log(HELP)}};
