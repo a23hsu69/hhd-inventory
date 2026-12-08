@@ -1,10 +1,14 @@
-----------phase 1--------------
+1. offline queue in app doesn't show Name.
+2. Name should be cross matched from the manifest in server using EAN
+3. remove the what are you working on? from the home screen
+4. build number and app versions to be displayed on different file.
+5. No need of Devices tile and category if its an operator signing in
+6. Device's back button closes the app instead it should go back to the menu
+7. Simulating tag reads should be a different option or tile. should be able to either upload or
+   choose different options of EAN
+8.
 
-1. add Product name, Product category, subcategory, colour, size in inventory scan tab in live scans 
-2. add Product name in recent scan
-3. cascade Add item in inventory 
-4. introduce dashboard for live analytics according to inventory canva
-5. connected devices, id permanently, maybe mac id or location
-6. introduce logs to every input, output, deletion, to specific actions like inventory inward outword, print upload for manifest
-7. User account heirarchy.
-8. Review click tab 
+
+-----------------------server side--------------
+1. inventory lists colours and sizes should be dependable
+2. 
