@@ -1,0 +1,69 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Support | HHD Inventory</title>
+<style>
+:root{--blue:#1a73e8;--navy:#142033;--bg:#f3f6fb;--tx:#1d2939;--mu:#667085;--ok:#188038;--warn:#b45309;--err:#c5221f}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--tx);font:15px/1.45 Figtree,system-ui,sans-serif}
+header{display:flex;align-items:center;gap:16px;padding:12px 20px;background:var(--navy);color:#fff}header b{font-size:17px}.sp{flex:1}
+header a,header button{color:#fff;background:none;border:0;opacity:.85;font:inherit;cursor:pointer;text-decoration:none}
+nav{display:flex;gap:6px;padding:14px 20px 0;max-width:1140px;margin:0 auto}
+nav button{border:0;padding:9px 18px;border-radius:20px;background:#e4e9f2;color:var(--mu);font:inherit;font-weight:600;cursor:pointer}nav button.on{background:var(--blue);color:#fff}
+main{max-width:1140px;margin:0 auto;padding:14px 20px 40px}.card{background:#fff;border-radius:14px;padding:16px;margin-bottom:14px;box-shadow:0 1px 3px rgba(16,24,40,.1)}
+table{width:100%;border-collapse:collapse;background:#fff;border-radius:12px;overflow:hidden;box-shadow:0 1px 3px rgba(16,24,40,.1)}
+th{background:var(--blue);color:#fff;text-align:left;padding:10px 12px;font-weight:600}td{padding:10px 12px;border-bottom:1px solid #eef1f6;vertical-align:top}
+tr.r{cursor:pointer}tr.r:hover td{background:#f5f8ff}tr.sel td{background:#e8f0fe}.mono,pre{font-family:"JetBrains Mono",ui-monospace,monospace}
+.pill{display:inline-block;padding:2px 10px;border-radius:12px;font-size:12px;font-weight:600}.pb{background:#e8f0fe;color:var(--blue)}.pg{background:#e6f4ea;color:var(--ok)}.pa{background:#fef3c7;color:var(--warn)}.pr{background:#fce8e6;color:var(--err)}.pn{background:#eef1f6;color:var(--mu)}
+input,select,textarea{font:inherit;padding:9px 11px;border:1px solid #d0d5dd;border-radius:10px;background:#fff}textarea{width:100%;min-height:90px;margin:8px 0}
+.p,.s{border:0;border-radius:10px;padding:9px 16px;font:inherit;font-weight:600;cursor:pointer}.p{background:var(--blue);color:#fff}.s{background:#e8f0fe;color:var(--blue)}
+.bar{display:flex;gap:10px;flex-wrap:wrap;align-items:center;margin-bottom:12px}.mu{color:var(--mu)}.er{color:var(--err);min-height:1.3em}.hide{display:none!important}
+.ev{padding:7px 0;border-bottom:1px solid #eef1f6}.ev.sys{color:var(--mu);font-size:14px}pre{white-space:pre-wrap;background:var(--bg);padding:10px;border-radius:10px;font-size:12px}
+#login{max-width:360px;margin:12vh auto}#login input{width:100%;margin:6px 0}
+</style></head><body>
+<div id="login" class="card hide"><h2>Support sign in</h2><input id="lu" placeholder="Username" autocomplete="username"><input id="lp" type="password" placeholder="Password" autocomplete="current-password"><p class="er" id="le"></p><button class="p" id="lg" style="width:100%">Sign in</button></div>
+<div id="app" class="hide">
+<header><b>HHD Inventory</b><span>Support</span><span class="sp"></span><span id="who"></span><a href="/">Back to app</a><button id="out">Sign out</button></header>
+<nav><button data-t="tk" class="on">Tickets</button><button data-t="fq">FAQs</button></nav>
+<main id="tk"><div class="bar"><select id="fs"></select><input id="fq" placeholder="Search title, reporter, code"><button class="s" id="rf">Refresh</button><span class="mu" id="hint"></span></div>
+<table><thead><tr><th>Ticket</th><th>Title</th><th>Type</th><th>Severity</th><th>Status</th><th>Reporter</th><th>Device</th><th>Updated</th></tr></thead><tbody id="tb"></tbody></table><div id="dt" class="card hide" style="margin-top:14px"></div></main>
+<main id="fqm" class="hide"><div id="ff" class="card hide"><h3 id="fh">New FAQ</h3><div class="bar"><input id="fc" placeholder="Category" value="General"><input id="fo" type="number" placeholder="Order" value="100" style="width:100px"><label><input type="checkbox" id="fp" checked> Published</label></div>
+<input id="fn" placeholder="Question" style="width:100%"><textarea id="fa" placeholder="Answer"></textarea><p class="er" id="fe"></p><button class="p" id="fsv">Save FAQ</button> <button class="s" id="fcx">Clear</button></div>
+<table><thead><tr><th>Category</th><th>Question</th><th>Order</th><th>Shown</th><th></th></tr></thead><tbody id="fb"></tbody></table></main></div>
+<script>
+const $=s=>document.querySelector(s),esc=s=>String(s??'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+const ST={open:'Open',in_progress:'In progress',waiting:'Waiting on you',resolved:'Resolved',closed:'Closed'},PC={open:'b',in_progress:'a',waiting:'r',resolved:'g',closed:'n'},CAT={crash:'App crash',bug:'App bug',hardware:'Hardware',other:'Other'};
+const pill=s=>`<span class="pill p${PC[s]||'n'}">${esc(ST[s]||s)}</span>`,ago=i=>{const s=(Date.now()-new Date(i))/1e3;return s<60?'just now':s<3600?Math.floor(s/60)+' min ago':s<86400?Math.floor(s/3600)+' h ago':String(i).slice(0,10)};
+let tok=localStorage.getItem('hhd_support_token'),me=null,list=[],faqs=[],cur=0;
+async function api(p,m='GET',b){const r=await fetch(p,{method:m,headers:{'Content-Type':'application/json',...(tok?{Authorization:'Bearer '+tok}:{})},body:b?JSON.stringify(b):void 0});let d=null;try{d=await r.json()}catch{}
+ if(r.status===401){tok=null;localStorage.removeItem('hhd_support_token');showLogin();throw new Error('Session expired')}if(!r.ok)throw new Error(d?.error||'Error '+r.status);return d}
+function showLogin(){$('#app').classList.add('hide');$('#login').classList.remove('hide')}
+$('#lg').onclick=async()=>{try{const r=await fetch('/api/login',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({username:$('#lu').value.trim(),password:$('#lp').value})});const d=await r.json();
+ if(!r.ok)throw new Error(d.error||'Sign in failed');tok=d.token;localStorage.setItem('hhd_support_token',tok);$('#lp').value='';init()}catch(e){$('#le').textContent=e.message}};
+$('#out').onclick=()=>{tok=null;localStorage.removeItem('hhd_support_token');showLogin()};
+document.querySelectorAll('nav button').forEach(b=>b.onclick=()=>{document.querySelectorAll('nav button').forEach(x=>x.classList.toggle('on',x===b));$('#tk').classList.toggle('hide',b.dataset.t!=='tk');$('#fqm').classList.toggle('hide',b.dataset.t!=='fq');if(b.dataset.t==='fq')loadFaqs()});
+async function init(){if(!tok)return showLogin();try{me=await api('/api/me')}catch{return}$('#login').classList.add('hide');$('#app').classList.remove('hide');$('#who').textContent=`${me.user} (${me.role})`;
+ $('#hint').textContent=me.level>=3?'Showing all tickets':'Showing your tickets';$('#ff').classList.toggle('hide',me.level<4);loadTickets()}
+async function loadTickets(){try{list=await api('/api/tickets')}catch(e){return $('#tb').innerHTML=`<tr><td colspan=8 class="er">${esc(e.message)}</td></tr>`}
+ const keep=$('#fs').value;$('#fs').innerHTML='<option value="">All statuses</option>'+Object.entries(ST).map(([k,v])=>`<option value="${k}">${v} (${list.filter(t=>t.status===k).length})</option>`).join('');$('#fs').value=keep;draw()}
+function draw(){const f=$('#fs').value,q=$('#fq').value.toLowerCase(),rows=list.filter(t=>(!f||t.status===f)&&(!q||(t.title+t.created_by+t.code).toLowerCase().includes(q)));
+ $('#tb').innerHTML=rows.map(t=>`<tr class="r ${t.id===cur?'sel':''}" data-id="${t.id}"><td class="mono">${esc(t.code)}</td><td>${esc(t.title)}</td><td>${esc(CAT[t.category]||t.category)}</td><td>${esc(t.severity)}</td><td>${pill(t.status)}</td><td>${esc(t.created_by)}</td><td>${esc(t.meta.device||'')}</td><td>${ago(t.updated_at)}</td></tr>`).join('')||'<tr><td colspan=8 class="mu">No tickets.</td></tr>';
+ document.querySelectorAll('tr.r').forEach(r=>r.onclick=()=>openTicket(+r.dataset.id))}
+$('#fs').onchange=draw;$('#fq').oninput=draw;$('#rf').onclick=loadTickets;
+async function openTicket(id){cur=id;const t=await api('/api/tickets/'+id),m=t.meta||{},staff=me.level>=3,sel=(o,v)=>Object.entries(o).map(([k,l])=>`<option value="${k}" ${k===v?'selected':''}>${l}</option>`).join('');
+ $('#dt').classList.remove('hide');$('#dt').innerHTML=`<h3><span class="mono">${esc(t.code)}</span> ${esc(t.title)}</h3><p>${pill(t.status)} <span class="pill pn">${esc(CAT[t.category]||t.category)}</span> <span class="pill pn">${esc(t.severity)}</span></p>
+ <p>${esc(t.description).replace(/\n/g,'<br>')}</p><p class="mu">Reporter ${esc(t.created_by)}. Device ${esc(m.device||'-')} ${esc(m.device_code||'')}. App ${esc(m.app_version||'-')} (build ${esc(m.build||'-')}). ${esc(m.os||'')} ${esc(m.model||'')}. ${m.area?'Area: '+esc(m.area)+'.':''} Server ${esc(m.server||'-')}. Offline queue ${esc(m.queue??'-')}.</p>
+ ${m.errors?.length?`<pre>${esc(m.errors.map(e=>String(e.t).slice(11,19)+' '+e.m).join('\n'))}</pre>`:''}<h4>Activity</h4>
+ ${t.events.map(e=>e.kind==='comment'?`<div class="ev"><b>${esc(e.author)}</b> <span class="mu">${ago(e.created_at)}</span><br>${esc(e.body).replace(/\n/g,'<br>')}</div>`:`<div class="ev sys">${esc(e.body||e.kind)}, ${ago(e.created_at)}</div>`).join('')}
+ <textarea id="rb" placeholder="Reply to ${esc(t.created_by)}"></textarea><div class="bar"><button class="p" id="sr">Send reply</button>
+ ${staff?`<select id="ns">${sel(ST,t.status)}</select><input id="na" placeholder="Assign to (username)" value="${esc(t.assigned_to)}"><select id="nv">${sel({low:'low',normal:'normal',high:'high'},t.severity)}</select><button class="s" id="sv">Save changes</button>`:''}</div><p class="er" id="de"></p>`;
+ const err=e=>$('#de').textContent=e.message,again=async()=>{await loadTickets();openTicket(id)};
+ $('#sr').onclick=async()=>{const body=$('#rb').value.trim();if(!body)return;try{await api(`/api/tickets/${id}/comments`,'POST',{body});again()}catch(e){err(e)}};
+ if(staff)$('#sv').onclick=async()=>{try{await api('/api/tickets/'+id,'PUT',{status:$('#ns').value,assigned_to:$('#na').value,severity:$('#nv').value});again()}catch(e){err(e)}};draw()}
+async function loadFaqs(){try{faqs=await api('/api/faqs?all=1')}catch(e){return}const mgr=me.level>=4;
+ $('#fb').innerHTML=faqs.map(f=>`<tr><td>${esc(f.category)}</td><td>${esc(f.question)}</td><td>${f.sort}</td><td>${f.published?'Yes':'Hidden'}</td><td>${mgr?`<button class="s" data-e="${f.id}">Edit</button> <button class="s" data-d="${f.id}">Delete</button>`:''}</td></tr>`).join('')||'<tr><td colspan=5 class="mu">No FAQs.</td></tr>';
+ document.querySelectorAll('[data-e]').forEach(b=>b.onclick=()=>{const f=faqs.find(x=>x.id==b.dataset.e);fid=f.id;$('#fh').textContent='Edit FAQ';$('#fc').value=f.category;$('#fo').value=f.sort;$('#fp').checked=!!f.published;$('#fn').value=f.question;$('#fa').value=f.answer;scrollTo(0,0)});
+ document.querySelectorAll('[data-d]').forEach(b=>b.onclick=async()=>{if(confirm('Delete this FAQ?')){await api('/api/faqs/'+b.dataset.d,'DELETE');loadFaqs()}})}
+let fid=0;const clearF=()=>{fid=0;$('#fh').textContent='New FAQ';$('#fc').value='General';$('#fo').value=100;$('#fp').checked=true;$('#fn').value=$('#fa').value='';$('#fe').textContent=''};
+$('#fcx').onclick=clearF;$('#fsv').onclick=async()=>{const b={category:$('#fc').value,sort:$('#fo').value,published:$('#fp').checked,question:$('#fn').value,answer:$('#fa').value};
+ try{fid?await api('/api/faqs/'+fid,'PUT',b):await api('/api/faqs','POST',b);clearF();loadFaqs()}catch(e){$('#fe').textContent=e.message}};
+init();
+</script></body></html>
