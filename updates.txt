@@ -1,4 +1,5 @@
 <<<<<<< HEAD
+<<<<<<< HEAD
 1. offline queue in app doesn't show Name.
 2. Name should be cross matched from the manifest in server using EAN
 3. remove the what are you working on? from the home screen
@@ -14,6 +15,22 @@
 1. inventory lists colours and sizes should be dependable
 2. ticketing system and status check, FAQs to be included both in app and web app
 3. 
+=======
+1. offline queue in app doesn't show Name.
+2. Name should be cross matched from the manifest in server using EAN
+3. remove the what are you working on? from the home screen
+4. build number and app versions to be displayed on different file.
+5. No need of Devices tile and category if its an operator signing in
+6. Device's back button closes the app instead it should go back to the menu
+7. Simulating tag reads should be a different option or tile. should be able to either upload or
+   choose different options of EAN
+8.
+
+
+-----------------------server side--------------
+1. inventory lists colours and sizes should be dependable
+2. 
+>>>>>>> 27e0436518c25fcacd804f079cd2753a658f836a
 =======
 1. offline queue in app doesn't show Name.
 2. Name should be cross matched from the manifest in server using EAN

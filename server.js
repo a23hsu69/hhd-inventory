@@ -2,7 +2,6 @@ const express=require('express'),Database=require('better-sqlite3'),bcrypt=requi
 const PORT=process.env.PORT||3000,SECRET=process.env.JWT_SECRET||crypto.randomBytes(32).toString('hex'),AUTO=process.env.AUTO_APPROVE==='1';
 const LV={viewer:1,operator:2,supervisor:3,manager:4,superadmin:5};
 const db=new Database(process.env.DB_PATH||'data.db');
-require('./tickets')(app, { db, auth });
 db.exec(`CREATE TABLE IF NOT EXISTS users(id INTEGER PRIMARY KEY,username TEXT UNIQUE,hash TEXT,role TEXT DEFAULT 'operator');
 CREATE TABLE IF NOT EXISTS items(ean TEXT PRIMARY KEY,name TEXT DEFAULT '',qty INTEGER DEFAULT 0,location TEXT DEFAULT '',updated_at TEXT);
 CREATE TABLE IF NOT EXISTS scans(id INTEGER PRIMARY KEY,ts TEXT,ean TEXT,qty INTEGER,device TEXT,status TEXT,user TEXT,note TEXT);

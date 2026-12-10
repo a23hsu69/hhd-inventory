@@ -1,18 +1,27 @@
 const $=s=>document.querySelector(s),$$=s=>[...document.querySelectorAll(s)],esc=s=>String(s??'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
 const LVL={viewer:1,operator:2,supervisor:3,manager:4,superadmin:5};
+<<<<<<< HEAD
 let T=localStorage.t||'',ROLE='',USER='',ES,cur='dash',CAT={categories:{},colours:[],sizes:[],byCategory:{}},items=[],scans=[],evs=[],recent=[],devs=[],H=null,busy=false,pdCode='',lastC='',lastT=0,dTimer,MODE='inward';
+=======
+let T=localStorage.t||'',ROLE='',USER='',ES,cur='dash',CAT={categories:{},colours:[],sizes:[]},items=[],scans=[],evs=[],recent=[],devs=[],H=null,busy=false,pdCode='',lastC='',lastT=0,dTimer,MODE='inward';
+>>>>>>> 27e0436518c25fcacd804f079cd2753a658f836a
 const can=n=>(LVL[ROLE]||0)>=n,empty=m=>`<p class="empty">${m}</p>`;
 const toast=m=>{const d=document.createElement('div');d.textContent=m;$('#toast').append(d);setTimeout(()=>d.remove(),4500)};
 const tm=s=>new Date(s).toLocaleTimeString([],{hour:'2-digit',minute:'2-digit'}),
  ago=s=>{if(!s)return 'never';const m=Math.round((Date.now()-new Date(s))/6e4);return m<1?'just now':m<60?m+' min ago':m<1440?Math.round(m/60)+' h ago':Math.round(m/1440)+' d ago'};
 const dkey=()=>localStorage.dk||(localStorage.dk=(window.crypto&&crypto.randomUUID?crypto.randomUUID():Math.random().toString(36).slice(2)+Date.now().toString(36)));
+<<<<<<< HEAD
 const IC={tk:'<path d="M4 5h16v11H9l-5 4z"/>',faq:'<circle cx="12" cy="12" r="9"/><path d="M9.5 9a2.5 2.5 0 1 1 3.5 2.3c-.7.4-1 .9-1 1.7M12 17h.01"/>',out:'<path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4M16 17l5-5-5-5M21 12H9"/>',dash:'<rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/>',mf:'<path d="M6 3h9l4 4v14H6z"/><path d="M15 3v4h4M9 12h6M9 16h6"/>',rev:'<circle cx="12" cy="12" r="9"/><path d="M8 12l3 3 5-6"/>',live:'<path d="M4 6v12M8 6v12M12 6v12M16 6v12M20 6v12"/>',inv:'<path d="M3 8l9-5 9 5v8l-9 5-9-5z"/><path d="M3 8l9 5 9-5M12 13v8"/>',dev:'<rect x="7" y="2" width="10" height="20" rx="2"/><path d="M11 18h2"/>',tr:'<path d="M3 12h4l3-8 4 16 3-8h4"/>',au:'<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>',us:'<circle cx="12" cy="8" r="4"/><path d="M4 21c0-4 4-6 8-6s8 2 8 6"/>'};
+=======
+const IC={out:'<path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4M16 17l5-5-5-5M21 12H9"/>',dash:'<rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/>',mf:'<path d="M6 3h9l4 4v14H6z"/><path d="M15 3v4h4M9 12h6M9 16h6"/>',rev:'<circle cx="12" cy="12" r="9"/><path d="M8 12l3 3 5-6"/>',live:'<path d="M4 6v12M8 6v12M12 6v12M16 6v12M20 6v12"/>',inv:'<path d="M3 8l9-5 9 5v8l-9 5-9-5z"/><path d="M3 8l9 5 9-5M12 13v8"/>',dev:'<rect x="7" y="2" width="10" height="20" rx="2"/><path d="M11 18h2"/>',tr:'<path d="M3 12h4l3-8 4 16 3-8h4"/>',au:'<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>',us:'<circle cx="12" cy="8" r="4"/><path d="M4 21c0-4 4-6 8-6s8 2 8 6"/>'};
+>>>>>>> 27e0436518c25fcacd804f079cd2753a658f836a
 const ic=n=>`<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${IC[n]}</svg>`;
 async function api(p,m='GET',b){let r;try{r=await fetch('/api'+p,{method:m,headers:{'Content-Type':'application/json',Authorization:'Bearer '+T},body:b?JSON.stringify(b):undefined})}catch{toast('Cannot reach the server. Check your internet connection.');throw 0}
  const j=await r.json().catch(()=>({}));if(r.status===401&&T){logout();throw 0}if(!r.ok){toast(j.error||'Request failed ('+r.status+')');throw 0}return j}
 $('#lf').onsubmit=async e=>{e.preventDefault();$('#le').textContent='';try{const r=await fetch('/api/login',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({username:$('#u').value,password:$('#p').value})}),j=await r.json();
  if(!r.ok)return $('#le').textContent=j.error;T=localStorage.t=j.token;boot()}catch{$('#le').textContent='Cannot reach the server. Check your connection.'}};
 function logout(){const dk=localStorage.dk;localStorage.clear();if(dk)localStorage.dk=dk;T='';ES&&ES.close();location.reload()}$('#out').onclick=logout;
+<<<<<<< HEAD
 $('#av').onclick=e=>{e.stopPropagation();$('#nl').hidden=true;$('#am').hidden=!$('#am').hidden};document.addEventListener('click',()=>$('#am').hidden=true);
 function beep(ok=true){try{const c=new(window.AudioContext||window.webkitAudioContext)(),o=c.createOscillator();o.frequency.value=ok?880:300;o.connect(c.destination);o.start();setTimeout(()=>{o.stop();c.close()},ok?110:260)}catch{}}
 /* shell */
@@ -21,6 +30,16 @@ const SUB={dash:'Live overview of your stock and scanning.',live:'Scan or type a
 $('#nav').onclick=e=>{const b=e.target.closest('button');b&&(b.dataset.out!==undefined?logout():go(b.dataset.v))};
 function go(v){if(!VIEWS.some(x=>x[0]===v&&can(x[2])))v='dash';if(v!=='live'&&H)camStop();cur=v;localStorage.v=v;$$('#nav button').forEach(b=>b.classList.toggle('on',b.dataset.v===v));$$('.view').forEach(s=>s.classList.toggle('on',s.id==='v-'+v));$('#ws').textContent=SUB[v];load(v)}
 const load=v=>({dash:loadDash,live:loadLive,inv:loadInv,mf:loadMf,rev:loadRev,tk:loadTk,faq:loadFaq,dev:loadDev,tr:loadTr,au:loadAu,us:loadUs})[v]();
+=======
+$('#av').onclick=e=>{e.stopPropagation();$('#am').hidden=!$('#am').hidden};document.addEventListener('click',()=>$('#am').hidden=true);
+function beep(ok=true){try{const c=new(window.AudioContext||window.webkitAudioContext)(),o=c.createOscillator();o.frequency.value=ok?880:300;o.connect(c.destination);o.start();setTimeout(()=>{o.stop();c.close()},ok?110:260)}catch{}}
+/* shell */
+const VIEWS=[['dash','Dashboard',1],['live','Live scans',2],['inv','Inventory',1],['mf','Manifests',1],['rev','Review',3],['dev','Devices',1],['tr','Troubleshoot',1],['au','Audit',4],['us','Users',4]];
+const SUB={dash:'Live overview of your stock and scanning.',live:'Scan or type a code. Each step shows as it runs.',inv:'All items and their stock.',mf:'Expected lists, checked against what was scanned.',rev:'Flagged scans waiting for a decision.',dev:'Registered handhelds and test devices.',tr:'Check the connection and read the event log.',au:'Who did what, and when.',us:'People and what they can do.'};
+$('#nav').onclick=e=>{const b=e.target.closest('button');b&&(b.dataset.out!==undefined?logout():go(b.dataset.v))};
+function go(v){if(!VIEWS.some(x=>x[0]===v&&can(x[2])))v='dash';if(v!=='live'&&H)camStop();cur=v;localStorage.v=v;$$('#nav button').forEach(b=>b.classList.toggle('on',b.dataset.v===v));$$('.view').forEach(s=>s.classList.toggle('on',s.id==='v-'+v));$('#ws').textContent=SUB[v];load(v)}
+const load=v=>({dash:loadDash,live:loadLive,inv:loadInv,mf:loadMf,rev:loadRev,dev:loadDev,tr:loadTr,au:loadAu,us:loadUs})[v]();
+>>>>>>> 27e0436518c25fcacd804f079cd2753a658f836a
 $('#gs').onkeydown=e=>{if(e.key==='Enter'){$('#iq').value=$('#gs').value;go('inv')}};
 document.onkeydown=e=>{if(e.key==='/'&&!/INPUT|SELECT|TEXTAREA/.test(document.activeElement.tagName)){e.preventDefault();$('#gs').focus()}if(e.key==='Escape')closeDr()};
 function drawer(t,html){$('#drt').textContent=t;$('#drc').innerHTML=html;$('#dr').hidden=false}
@@ -28,7 +47,11 @@ function closeDr(){$('#dr').hidden=true}$('#drx').onclick=closeDr;$('#dr').oncli
 /* dashboard */
 const localKey=ms=>new Date(ms-new Date().getTimezoneOffset()*6e4).toISOString().slice(0,10);
 async function loadDash(){const d=await api('/dashboard?tz='+new Date().getTimezoneOffset());recent=d.recent;setBadge(d.flagged);
+<<<<<<< HEAD
  $('#kp').innerHTML=[['Items',d.items,'inv'],['Units in stock',d.units,'inv'],['Scans today',d.today,'live'],['Needs review',d.flagged,'rev'],['Active devices',d.devices.active+(d.devices.pending?` <span class="tag warn">${d.devices.pending} pending</span>`:''),'dev'],[can(3)?'Open tickets':'My open tickets',can(3)?d.tickets.open+(d.tickets.unassigned?` <span class="tag warn">${d.tickets.unassigned} unassigned</span>`:''):d.tickets.mine,'tk']].filter(k=>(k[2]!=='live'||can(2))&&(k[2]!=='rev'||can(3))).map(([l,v,g])=>`<button class="kpi" data-go="${g}"><b>${v}</b><span>${l}</span></button>`).join('');
+=======
+ $('#kp').innerHTML=[['Items',d.items,'inv'],['Units in stock',d.units,'inv'],['Scans today',d.today,'live'],['Needs review',d.flagged,'rev'],['Active devices',d.devices.active+(d.devices.pending?` <span class="tag warn">${d.devices.pending} pending</span>`:''),'dev']].filter(k=>(k[2]!=='live'||can(2))&&(k[2]!=='rev'||can(3))).map(([l,v,g])=>`<button class="kpi" data-go="${g}"><b>${v}</b><span>${l}</span></button>`).join('');
+>>>>>>> 27e0436518c25fcacd804f079cd2753a658f836a
  const mx=Math.max(1,...d.byCategory.map(x=>x.qty));$('#bycat').innerHTML=d.byCategory.map(x=>`<div class="bar"><span>${esc(x.name)}</span><div class="trk"><i style="width:${Math.round(x.qty/mx*100)}%"></i></div><b>${x.qty}</b></div>`).join('')||empty('Add items to see stock by category.');
  const by=Object.fromEntries(d.daily.map(x=>[x.day,x])),days=[...Array(7)].map((_,i)=>localKey(Date.now()-(6-i)*864e5)),m7=Math.max(1,...d.daily.map(x=>x.scans));
  $('#d7').innerHTML=days.map(k=>{const x=by[k]||{scans:0,inward:0,outward:0};return `<div class="col" title="${x.scans} scans: ${x.inward} in, ${x.outward} out"><b>${x.scans}</b><i style="--h:${Math.round(x.scans/m7*100)}px"></i><span>${new Date(k+'T12:00:00').toLocaleDateString([],{weekday:'short'})}</span></div>`}).join('');
@@ -45,6 +68,7 @@ async function dl(p,n){const b=await fetch('/api'+p,{headers:{Authorization:'Bea
 const optHtml=(arr,v,ph)=>`<option value="">${ph}</option>`+[...new Set([...arr,...(v&&!arr.includes(v)?[v]:[])])].map(o=>`<option${o===v?' selected':''}>${esc(o)}</option>`).join('');
 const strict=(arr,v,ph)=>optHtml(arr,arr.includes(v)?v:'',ph);
 function cascade(a,b,ph='Subcategory'){const s=$(b),list=CAT.categories[$(a).value]||[];s.innerHTML=strict(list,s.value,ph);s.disabled=!list.length}
+<<<<<<< HEAD
 const lst=(k,c)=>{const b=CAT.byCategory&&CAT.byCategory[c];return b&&b[k]&&b[k].length?b[k]:CAT[k]};
 function depSel(cat,col,siz){const c=$(cat).value,cs=lst('colours',c),zs=lst('sizes',c);$(col).innerHTML=strict(cs,$(col).value,'Colour');$(siz).innerHTML=strict(zs,$(siz).value,'Size');$(col).disabled=!cs.length;$(siz).disabled=!zs.length}
 function applyCat(){const cats=Object.keys(CAT.categories);$('#pc').innerHTML=strict(cats,$('#pc').value,'Category');cascade('#pc','#ps');depSel('#pc','#pcl','#pz');if($('#mlb'))drawML()}
@@ -54,6 +78,14 @@ function drawML(){const cs=LSC?((CAT.byCategory[LSC]||{}).colours||[]):CAT.colou
  $('#mlb').innerHTML=`<div class="mlr"><b>Categories</b>${Object.entries(CAT.categories).map(([k,s])=>`<div>${ch('category','',k)} › ${s.map(x=>ch('subcategory',k,x)).join('')||'<span class="mut">no subcategories</span>'}</div>`).join('')}${add('mc','New category','category')}<div class="sc"><select id="mcs" aria-label="Category">${strict(Object.keys(CAT.categories),'','Category')}</select><input id="msv" placeholder="New subcategory" aria-label="New subcategory"><button class="btn g" type="button" data-add="subcategory" data-in="msv">Add</button></div></div><div class="mlr"><b>Colours and sizes for</b><div class="sc"><select id="msc" aria-label="Applies to"><option value="">All categories (default)</option>${Object.keys(CAT.categories).map(c=>`<option${c===LSC?' selected':''}>${esc(c)}</option>`).join('')}</select></div><small>A category with its own list uses it. Every other category uses the default list.</small></div><div class="mlr"><b>Colours</b> ${cs.map(v=>ch('colour',LSC,v)).join('')||'<span class="mut">none</span>'}${add('mcol','New colour','colour')}</div><div class="mlr"><b>Sizes</b> ${zs.map(v=>ch('size',LSC,v)).join('')||'<span class="mut">none</span>'}${add('msz','New size','size')}</div>`;$('#msc').onchange=()=>{LSC=$('#msc').value;drawML()};
  $('#mlb').onclick=async e=>{const b=e.target.closest('button');if(!b)return;try{if(b.dataset.rk){if(!confirm('Remove "'+b.dataset.rv+'"? Items keep their saved value.'))return;CAT=await api('/catalog/remove','POST',{kind:b.dataset.rk,category:b.dataset.rc,value:b.dataset.rv})}
   else if(b.dataset.add){const v=$('#'+b.dataset.in).value.trim();if(!v)return;CAT=await api('/catalog','POST',{kind:b.dataset.add,category:b.dataset.add==='subcategory'?$('#mcs').value:(b.dataset.add==='category'?'':LSC),value:v})}else return;applyCat()}catch{}}}
+=======
+function applyCat(){const cats=Object.keys(CAT.categories);$('#pc').innerHTML=strict(cats,$('#pc').value,'Category');cascade('#pc','#ps');$('#pcl').innerHTML=strict(CAT.colours,$('#pcl').value,'Colour');$('#pz').innerHTML=strict(CAT.sizes,$('#pz').value,'Size');if($('#mlb'))drawML()}
+async function loadCat(){try{CAT=await api('/catalog');applyCat()}catch{}}
+function drawML(){const ch=(k,c,v)=>`<span class="chip">${esc(v)}<button type="button" data-rk="${k}" data-rc="${esc(c)}" data-rv="${esc(v)}" aria-label="Remove ${esc(v)}">×</button></span>`,add=(id,ph,k)=>`<div class="sc"><input id="${id}" placeholder="${ph}" aria-label="${ph}"><button class="btn g" type="button" data-add="${k}" data-in="${id}">Add</button></div>`;
+ $('#mlb').innerHTML=`<div class="mlr"><b>Categories</b>${Object.entries(CAT.categories).map(([k,s])=>`<div>${ch('category','',k)} › ${s.map(x=>ch('subcategory',k,x)).join('')||'<span class="mut">no subcategories</span>'}</div>`).join('')}${add('mc','New category','category')}<div class="sc"><select id="mcs" aria-label="Category">${strict(Object.keys(CAT.categories),'','Category')}</select><input id="msv" placeholder="New subcategory" aria-label="New subcategory"><button class="btn g" type="button" data-add="subcategory" data-in="msv">Add</button></div></div><div class="mlr"><b>Colours</b> ${CAT.colours.map(v=>ch('colour','',v)).join('')}${add('mcol','New colour','colour')}</div><div class="mlr"><b>Sizes</b> ${CAT.sizes.map(v=>ch('size','',v)).join('')}${add('msz','New size','size')}</div>`;
+ $('#mlb').onclick=async e=>{const b=e.target.closest('button');if(!b)return;try{if(b.dataset.rk){if(!confirm('Remove "'+b.dataset.rv+'"? Items keep their saved value.'))return;CAT=await api('/catalog/remove','POST',{kind:b.dataset.rk,category:b.dataset.rc,value:b.dataset.rv})}
+  else if(b.dataset.add){const v=$('#'+b.dataset.in).value.trim();if(!v)return;CAT=await api('/catalog','POST',{kind:b.dataset.add,category:b.dataset.add==='subcategory'?$('#mcs').value:'',value:v})}else return;applyCat()}catch{}}}
+>>>>>>> 27e0436518c25fcacd804f079cd2753a658f836a
 $('#lb').onclick=()=>{drawer('Lists','<div id="mlb"></div>');drawML()};
 /* live scans */
 let pendingMf=null;
@@ -65,12 +97,20 @@ function pipe(steps){$('#pipe').innerHTML=steps.map((s,i)=>`<li class="${s.level
 $('#seg').onclick=e=>{const b=e.target.closest('button');if(!b)return;MODE=b.dataset.m;$$('#seg button').forEach(x=>x.classList.toggle('on',x===b))};
 $('#mo').onclick=()=>{$('#more').hidden=!$('#more').hidden};
 async function lookup(c){try{const r=await fetch('/api/items/'+encodeURIComponent(c),{headers:{Authorization:'Bearer '+T}});return r.ok?await r.json():null}catch{return null}}
+<<<<<<< HEAD
 function pdClear(){$('#pn').value='';$('#pc').selectedIndex=0;$('#pcl').selectedIndex=0;$('#pz').selectedIndex=0;cascade('#pc','#ps');depSel('#pc','#pcl','#pz')}
+=======
+function pdClear(){$('#pn').value='';$('#pc').selectedIndex=0;$('#pcl').selectedIndex=0;$('#pz').selectedIndex=0;cascade('#pc','#ps')}
+>>>>>>> 27e0436518c25fcacd804f079cd2753a658f836a
 function pdShow(it,code){const p=$('#pd');if(!code){p.hidden=true;pdCode='';return}if(code!==pdCode){pdClear();pdCode=code}
  const known=!!(it&&it.name);p.hidden=false;$('#pdk').hidden=!known;$('#pdn').hidden=known;
  if(known)$('#pdk').innerHTML=`<b>${esc(it.name)}</b> <span class="mut">${[it.category,it.subcategory,it.colour,it.size].filter(Boolean).map(esc).join(' · ')||'no other details'} · stock ${it.qty}</span>`}
 async function lookShow(){const c=$('#se').value.trim();pdShow(c?await lookup(c):null,c)}
+<<<<<<< HEAD
 $('#se').onchange=lookShow;$('#pc').onchange=()=>{cascade('#pc','#ps');depSel('#pc','#pcl','#pz')};
+=======
+$('#se').onchange=lookShow;$('#pc').onchange=()=>cascade('#pc','#ps');
+>>>>>>> 27e0436518c25fcacd804f079cd2753a658f836a
 async function doScan(){if(busy)return;const code=$('#se').value.trim();if(!code)return;busy=true;
  try{const it=await lookup(code);pdShow(it,code);const known=!!(it&&it.name);
   if(!known&&!$('#pn').value.trim()){toast(it?'This item has no name yet. Add the details, then press Send.':'New code. Add the product details, then press Send.');$('#pn').focus();return}
@@ -107,8 +147,13 @@ function openItem(ean){const i=ean?items.find(x=>x.ean===ean):null,ed=can(3)&&!(
  <div class="two"><label>Category<select id="f_c"${dis}></select></label><label>Subcategory<select id="f_s"${dis}></select></label></div><div class="two"><label>Colour<select id="f_cl"${dis}></select></label><label>Size<select id="f_z"${dis}></select></label></div>
  <label>Location<input id="f_l" value="${esc(i?i.location:'')}"${dis}></label><div class="two"><label>Stock<input id="f_q" type="number" value="${i?i.qty:0}"${dis}></label><label>Reorder at<input id="f_r" type="number" min="0" value="${i?i.reorder_level||0:0}"${dis}></label></div>
  <div class="fa">${ed?'<button class="btn">Save</button>':''}${i&&can(4)?(i.deleted_at?'<button type="button" class="btn g" id="f_rs">Restore</button>':'<button type="button" class="btn g dng" id="f_d">Delete</button>'):''}</div></form>`);
+<<<<<<< HEAD
  $('#f_c').innerHTML=optHtml(Object.keys(CAT.categories),i&&i.category,'Choose');$('#f_s').innerHTML=optHtml(CAT.categories[i&&i.category]||[],i&&i.subcategory,'Choose');$('#f_cl').innerHTML=optHtml(lst('colours',i&&i.category),i&&i.colour,'Choose');$('#f_z').innerHTML=optHtml(lst('sizes',i&&i.category),i&&i.size,'Choose');
  $('#f_c').onchange=()=>{const c=$('#f_c').value;$('#f_s').innerHTML=optHtml(CAT.categories[c]||[],'','Choose');$('#f_cl').innerHTML=strict(lst('colours',c),$('#f_cl').value,'Choose');$('#f_z').innerHTML=strict(lst('sizes',c),$('#f_z').value,'Choose')};
+=======
+ $('#f_c').innerHTML=optHtml(Object.keys(CAT.categories),i&&i.category,'Choose');$('#f_s').innerHTML=optHtml(CAT.categories[i&&i.category]||[],i&&i.subcategory,'Choose');$('#f_cl').innerHTML=optHtml(CAT.colours,i&&i.colour,'Choose');$('#f_z').innerHTML=optHtml(CAT.sizes,i&&i.size,'Choose');
+ $('#f_c').onchange=()=>{$('#f_s').innerHTML=optHtml(CAT.categories[$('#f_c').value]||[],'','Choose')};
+>>>>>>> 27e0436518c25fcacd804f079cd2753a658f836a
  $('#if').onsubmit=async e=>{e.preventDefault();const g=s=>$(s).value;try{await api('/items/'+encodeURIComponent(g('#f_e').trim()),'PUT',{name:g('#f_n').trim(),category:g('#f_c'),subcategory:g('#f_s'),colour:g('#f_cl'),size:g('#f_z'),location:g('#f_l'),qty:+g('#f_q')||0,reorder_level:+g('#f_r')||0});closeDr();toast('Saved');loadInv()}catch{}};
  if($('#f_d'))$('#f_d').onclick=async()=>{if(confirm('Delete '+(i.name||i.ean)+'? A manager can restore it later.')){try{await api('/items/'+encodeURIComponent(i.ean),'DELETE');closeDr();toast('Deleted');loadInv()}catch{}}};
  if($('#f_rs'))$('#f_rs').onclick=async()=>{try{await api('/items/'+encodeURIComponent(i.ean)+'/restore','POST');closeDr();toast('Restored');loadInv()}catch{}}}
@@ -129,7 +174,11 @@ async function checks(){const c=$('#chk'),R=[],add=(ok,m)=>{R.push(`<div><span c
  try{await api('/me');add(true,'Your sign-in is valid')}catch{add(false,'Sign-in rejected. Sign in again.')}add(!!ES&&ES.readyState===1,'Live stream connected'+(ES&&ES.readyState===1?'':'. Updates wait for it to reconnect.'));
  add(location.protocol==='https:'||location.hostname==='localhost','Connection is encrypted (HTTPS)'+(location.protocol==='https:'?'':'. Use HTTPS before sharing outside your network.'))}$('#rc').onclick=checks;
 /* audit */
+<<<<<<< HEAD
 $('#afl').insertAdjacentHTML('beforeend','login login_failed ticket_create ticket_status ticket_assign ticket_priority faq_create faq_edit faq_delete review_approve review_reject review_edit manifest_create manifest_close manifest_reopen manifest_delete manifest_print scan_inward scan_outward scan_adjust scan_rejected item_create item_edit item_delete item_restore catalog_add catalog_remove user_create user_edit device_register device_approved device_blocked device_edit'.split(' ').map(a=>`<option>${a}</option>`).join(''));
+=======
+$('#afl').insertAdjacentHTML('beforeend','login login_failed review_approve review_reject review_edit manifest_create manifest_close manifest_reopen manifest_delete manifest_print scan_inward scan_outward scan_adjust scan_rejected item_create item_edit item_delete item_restore catalog_add catalog_remove user_create user_edit device_register device_approved device_blocked device_edit'.split(' ').map(a=>`<option>${a}</option>`).join(''));
+>>>>>>> 27e0436518c25fcacd804f079cd2753a658f836a
 async function loadAu(){const a=await api('/audit?action='+encodeURIComponent($('#afl').value)+'&user='+encodeURIComponent($('#au2').value.trim()));
  $('#aul').innerHTML=a.map(x=>`<tr><td>${new Date(x.ts).toLocaleString()}</td><td>${esc(x.user)}</td><td><span class="tag ${/rejected|failed|delete|blocked/.test(x.action)?'warn':'info'}">${esc(x.action)}</span></td><td class="c">${esc(x.ref)}</td><td>${esc(x.device_code)}</td><td title="${esc(x.detail)}">${esc((x.detail||'').slice(0,90))}</td></tr>`).join('')||`<tr><td colspan=6>${empty('No entries.')}</td></tr>`}
 $('#aur').onclick=loadAu;$('#auc').onclick=()=>dl('/audit.csv','audit-log.csv');
@@ -168,6 +217,7 @@ async function openMf(id){const d=await api('/manifests/'+id);curMf=d;$('#mflist
 async function printMf(){const d=curMf;try{await api('/manifests/'+d.id+'/print','POST',{})}catch{}
  $('#mfp').innerHTML=`<h1>Manifest ${esc(d.ref)}</h1><p>${esc(d.title||'')}</p><p>Type: ${d.kind} &middot; Status: ${d.status} &middot; Created ${new Date(d.created_at).toLocaleString()} by ${esc(d.created_by)}<br>Printed ${new Date().toLocaleString()} by ${esc(USER)}</p><table><thead><tr><th>Product</th><th>Code</th><th>Expected</th><th>Received</th><th>Result</th></tr></thead><tbody>${d.lines.map(l=>`<tr><td>${esc(l.name)}</td><td>${esc(l.ean)}</td><td>${l.expected}</td><td>${l.received}</td><td>${l.state==='ok'?'OK':l.state==='missing'?'Not received':l.state+' '+Math.abs(l.diff)}</td></tr>`).join('')}${d.extra.map(x=>`<tr><td>${esc(x.name)}</td><td>${esc(x.ean)}</td><td>0</td><td>${x.received}</td><td>Unexpected</td></tr>`).join('')}</tbody></table><p><b>Total:</b> ${d.received} of ${d.expected} units received.</p><div class="sig"><div>Prepared by</div><div>Checked by</div><div>Date</div></div>`;
  document.body.classList.add('pm');window.print()}
+<<<<<<< HEAD
 /* notifications */
 let NOTES=[];
 const bellSet=n=>{const e=$('#bellc');e.hidden=!n;e.textContent=n>99?'99+':n};
@@ -213,16 +263,25 @@ $('#fn').onclick=()=>faqForm(null);
 $('#fl').onclick=async e=>{const b=e.target.closest('button');if(!b)return;const id=+b.closest('details').dataset.id,f=FAQS.find(x=>x.id===id);
  if(b.dataset.v!==undefined){try{await api('/faqs/'+id+'/vote','POST',{helpful:b.dataset.v==='1'});toast('Thanks for the feedback')}catch{}}
  else if(b.dataset.e)faqForm(f);else if(b.dataset.d&&confirm('Delete this FAQ?')){try{await api('/faqs/'+id,'DELETE');toast('FAQ deleted');loadFaq()}catch{}}};
+=======
+>>>>>>> 27e0436518c25fcacd804f079cd2753a658f836a
 /* stream + boot */
 function stream(){ES&&ES.close();ES=new EventSource('/api/stream?token='+T);const c=$('#conn');
  ES.onopen=()=>{c.className='pill live';c.lastChild.textContent='Live'};ES.onerror=()=>{c.className='pill wait';c.lastChild.textContent='Reconnecting'};
  ES.onmessage=m=>{const o=JSON.parse(m.data);
+<<<<<<< HEAD
   if(o.type==='notify'){NOTES.unshift(o.n);bellSet(NOTES.filter(x=>!x.read).length);toast(o.n.title);if(cur==='dash')soon();if(cur==='tk'){if(curTk&&!$('#tkdet').hidden&&curTk.code===o.n.ref)openTk(curTk.id);else loadTk()}}
+=======
+>>>>>>> 27e0436518c25fcacd804f079cd2753a658f836a
   if(o.type==='review'){badge();if(cur==='rev')loadRev();if(cur==='dash')soon()}
   if(o.type==='scan'){if(o.s.status!=='ok'){badge();if(cur==='rev')loadRev()}scans.unshift(o.s);if(cur==='live')drawScans();if(cur==='dash')soon();if(cur==='inv'&&$('#dr').hidden)loadInv();if(o.s.device!==$('#sd').value)toast(`${o.s.device}: ${o.s.name||o.s.ean} (${o.s.qty>0?'+':''}${o.s.qty})`)}
   if(o.type==='event'){evs.unshift(o.e);if(cur==='tr')drawEvs();if(o.e.level==='error')toast('Error: '+o.e.msg)}}}
 async function boot(){try{const m=await api('/me');ROLE=m.role;USER=m.user;localStorage.n=USER}catch{return}
  $('#login').style.display='none';$('#app').style.display='grid';$('#wl').textContent='Welcome back, '+USER;$('#av').textContent=USER.slice(0,2).toUpperCase();$('#amn').textContent=USER;$('#amr').textContent=ROLE;
  $('#nav').innerHTML='<b class="lg">RFID Inventory</b>'+VIEWS.filter(v=>can(v[2])).map(v=>`<button data-v="${v[0]}" title="${v[1]}" aria-label="${v[1]}">${ic(v[0])}<span>${v[1]}</span></button>`).join('')+'<button data-out class="so" title="Sign out" aria-label="Sign out">'+ic('out')+'<span>Sign out</span></button>';
+<<<<<<< HEAD
  $('#ad').hidden=!can(3);$('#lb').hidden=!can(4);$('#dll').hidden=!can(4);loadCat();badge();loadBell();stream();go(localStorage.v||'dash')}
+=======
+ $('#ad').hidden=!can(3);$('#lb').hidden=!can(4);$('#dll').hidden=!can(4);loadCat();badge();stream();go(localStorage.v||'dash')}
+>>>>>>> 27e0436518c25fcacd804f079cd2753a658f836a
 if(T)boot();

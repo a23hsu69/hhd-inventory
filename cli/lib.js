@@ -37,10 +37,16 @@ const splitCsv=l=>{const o=[];let c='',q=false;for(const ch of l){if(ch==='"')q=
 function parseCsv(t){const L=t.split(/\r?\n/).filter(x=>x.trim());if(!L.length)return[];const nm={code:'ean',sub:'subcategory',quantity:'qty',color:'colour'};let h=['ean','qty'],i0=0;
   if(/^\s*"?(ean|code)"?\s*,/i.test(L[0])){h=splitCsv(L[0]).map(x=>x.toLowerCase()).map(x=>nm[x]||x);i0=1}
   return L.slice(i0).map(l=>{const v=splitCsv(l),o={};h.forEach((k,i)=>{if(v[i]!==undefined&&v[i]!=='')o[k]=v[i]});return o}).filter(o=>o.ean)}
+<<<<<<< HEAD
 const dep=(cat,c,k)=>{const b=(cat.byCategory||{})[c];return b&&b[k]&&b[k].length?b[k]:cat[k]};
 async function pick(label,arr){if(!arr.length)return '';console.log('  '+C.d(label+': ')+arr.map((v,i)=>`${i+1}) ${v}`).join('  '));const a=await ask(`  ${label} (number or text, Enter to skip)`),n=parseInt(a,10);return n>=1&&n<=arr.length?arr[n-1]:(Number.isNaN(n)?a:'')}
 async function askDetails(pre={}){const cat=await api('/api/catalog'),name=pre.name||await ask('  Product name');if(!name)return null;
   const category=pre.category||await pick('Category',Object.keys(cat.categories)),subcategory=pre.subcategory||await pick('Subcategory',cat.categories[category]||[]),colour=pre.colour||await pick('Colour',dep(cat,category,'colours')),size=pre.size||await pick('Size',dep(cat,category,'sizes'));
+=======
+async function pick(label,arr){if(!arr.length)return '';console.log('  '+C.d(label+': ')+arr.map((v,i)=>`${i+1}) ${v}`).join('  '));const a=await ask(`  ${label} (number or text, Enter to skip)`),n=parseInt(a,10);return n>=1&&n<=arr.length?arr[n-1]:(Number.isNaN(n)?a:'')}
+async function askDetails(pre={}){const cat=await api('/api/catalog'),name=pre.name||await ask('  Product name');if(!name)return null;
+  const category=pre.category||await pick('Category',Object.keys(cat.categories)),subcategory=pre.subcategory||await pick('Subcategory',cat.categories[category]||[]),colour=pre.colour||await pick('Colour',cat.colours),size=pre.size||await pick('Size',cat.sizes);
+>>>>>>> 27e0436518c25fcacd804f079cd2753a658f836a
   return{name,category,subcategory,colour,size}}
 async function findManifest(key){const k=String(key).toLowerCase();return(await api('/api/manifests')).find(m=>String(m.id)===k||m.ref.toLowerCase()===k)||null}
 async function mfLine(ref){try{const m=await findManifest(ref);if(!m||m.status!=='open')return '';const d=await api('/api/manifests/'+m.id);return C.d(`  Manifest ${d.ref}: ${d.received} of ${d.expected} units (${Math.round(d.received/Math.max(1,d.expected)*100)}%)`+(d.extra.length?`, ${d.extra.length} unexpected`:''))}catch{return ''}}
@@ -49,4 +55,8 @@ function showManifest(d){const p=d.expected?Math.round(d.received/d.expected*100
   table([...d.lines.map(l=>[l.ean,l.name,l.expected,l.received,R[l.state]+(l.state==='short'||l.state==='over'?' '+Math.abs(l.diff):'')]),...d.extra.map(x=>[x.ean,x.name,0,x.received,C.y('Unexpected')])],['CODE','PRODUCT','EXPECTED','RECEIVED','RESULT'])}
 const showReview=rows=>rows.length?table(rows.map(s=>[s.id,s.pname,s.ean,(s.qty>0?'+':'')+s.qty,s.review_note||s.note||'-',s.device+'/'+s.user,s.review||'pending']),['ID','PRODUCT','CODE','QTY','REASON','FROM','STATE']):console.log(C.y('Nothing here.'));
 async function renameDevice(name){let on=false;try{await api('/api/device','PUT',{key:cfg.dkey,name});on=true}catch(e){if(e.status!==404)throw e}cfg.device=name;save();return on?'renamed':'local'}
+<<<<<<< HEAD
 module.exports={dep,renameDevice,findManifest,mfLine,showManifest,showReview,cfg,save,C,sleep,ask,secret,closeRL,login,api,getItem,deviceInfo,qload,qadd,sync,sendScan,showSteps,fmtItem,table,parseCsv,askDetails,pick};
+=======
+module.exports={renameDevice,findManifest,mfLine,showManifest,showReview,cfg,save,C,sleep,ask,secret,closeRL,login,api,getItem,deviceInfo,qload,qadd,sync,sendScan,showSteps,fmtItem,table,parseCsv,askDetails,pick};
+>>>>>>> 27e0436518c25fcacd804f079cd2753a658f836a

@@ -24,7 +24,11 @@ async function find(){head();console.log(C.b('Find items\n'));const q=(await ask
 async function edit(){head();console.log(C.b('Edit item details\n'));const code=await ask('Code');if(!code)return;let cur;try{cur=await L.getItem(code)}catch(e){console.log(errMsg(e));return pause()}
   console.log(cur?C.d('  Current: '+L.fmtItem(cur)+(cur.location?' · '+cur.location:'')):C.y('  New item. It will be created.'));const b={};const n=await ask('Name (Enter keeps current)');if(n)b.name=n;
   const cat=await api('/api/catalog').catch(()=>({categories:{},colours:[],sizes:[]})),c=await L.pick('Category',Object.keys(cat.categories));if(c){b.category=c;b.subcategory=await L.pick('Subcategory',cat.categories[c]||[])}
+<<<<<<< HEAD
   const cl=await L.pick('Colour',L.dep(cat,c||(cur&&cur.category)||'','colours'));if(cl)b.colour=cl;const z=await L.pick('Size',L.dep(cat,c||(cur&&cur.category)||'','sizes'));if(z)b.size=z;const lc=await ask('Location (Enter keeps current)');if(lc)b.location=lc;const ro=await ask('Reorder level (Enter keeps current)');if(ro)b.reorder_level=+ro||0;
+=======
+  const cl=await L.pick('Colour',cat.colours);if(cl)b.colour=cl;const z=await L.pick('Size',cat.sizes);if(z)b.size=z;const lc=await ask('Location (Enter keeps current)');if(lc)b.location=lc;const ro=await ask('Reorder level (Enter keeps current)');if(ro)b.reorder_level=+ro||0;
+>>>>>>> 27e0436518c25fcacd804f079cd2753a658f836a
   if(!Object.keys(b).length){console.log('  Nothing to change.');return pause()}try{await api('/api/items/'+encodeURIComponent(code),'PUT',b);console.log(C.g('\n  Saved.'))}catch(e){console.log(errMsg(e))}await pause()}
 async function dash(){head();console.log(C.b('Dashboard\n'));try{const d=await api('/api/dashboard?tz='+new Date().getTimezoneOffset());
   console.log(`  ${C.b('Items')} ${d.items}   ${C.b('Units')} ${d.units}   ${C.b('Scans today')} ${d.today}   ${C.b('Need review')} ${d.flagged}   ${C.b('Active devices')} ${d.devices.active}${d.devices.pending?C.y(`  (${d.devices.pending} pending approval)`):''}`);
